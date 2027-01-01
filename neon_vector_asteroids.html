@@ -1,0 +1,3521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NEON VECTOR ASTEROIDS // Arcade Hangar Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #050711;
+      --neon-cyan: #00f3ff;
+      --neon-magenta: #ff2a85;
+      --neon-amber: #ffb800;
+      --neon-lime: #39ff14;
+      --neon-crimson: #ff3355;
+      --neon-purple: #b537ff;
+      --panel-bg: rgba(8, 13, 30, 0.86);
+      --panel-card: rgba(14, 22, 46, 0.78);
+      --panel-border: rgba(0, 243, 255, 0.32);
+      --text-main: #eef6ff;
+      --text-muted: #8ea4c8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Rajdhani', system-ui, -apple-system, sans-serif;
+    }
+
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      cursor: crosshair;
+    }
+
+    /* Custom Scrollbar for Menus */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
+    ::-webkit-scrollbar-thumb { background: rgba(0,243,255,0.35); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--neon-cyan); }
+
+    /* ==================== PERSISTENT TOP STATUS BAR ==================== */
+    .top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 10px 18px;
+      background: rgba(5, 9, 22, 0.85);
+      border-bottom: 1px solid rgba(0, 243, 255, 0.25);
+      backdrop-filter: blur(10px);
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    .top-bar.hidden {
+      transform: translateY(-100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .pilot-cluster {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .level-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0, 243, 255, 0.12);
+      border: 1px solid rgba(0, 243, 255, 0.45);
+      border-radius: 10px;
+      padding: 5px 11px;
+    }
+
+    .level-num {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.9rem;
+      font-weight: 900;
+      color: var(--neon-cyan);
+      text-shadow: 0 0 8px rgba(0,243,255,0.6);
+    }
+
+    .xp-mini-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 110px;
+    }
+
+    .xp-mini-label {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.62rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    .xp-fill { background: linear-gradient(90deg, #0095ff, var(--neon-cyan)); box-shadow: 0 0 8px var(--neon-cyan); }
+    .scrap-fill { background: linear-gradient(90deg, #ff8800, var(--neon-amber)); }
+    .shield-fill { background: linear-gradient(90deg, #00c8ff, #80ffff); box-shadow: 0 0 8px #00f3ff; }
+    .combo-fill { background: linear-gradient(90deg, var(--neon-amber), var(--neon-magenta)); }
+    .dash-fill { background: linear-gradient(90deg, #0095ff, var(--neon-cyan)); }
+
+    .stat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-family: 'Orbitron', monospace;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .stat-chip.scrap { color: var(--neon-amber); border-color: rgba(255, 184, 0, 0.4); }
+    .stat-chip.talents { color: var(--neon-magenta); border-color: rgba(255, 42, 133, 0.45); }
+    .stat-chip.high { color: var(--neon-lime); border-color: rgba(57, 255, 20, 0.35); }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dev-btn {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px dashed rgba(57, 255, 20, 0.55);
+      background: rgba(57, 255, 20, 0.09);
+      color: var(--neon-lime);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .dev-btn:hover {
+      background: rgba(57, 255, 20, 0.22);
+      box-shadow: 0 0 12px rgba(57, 255, 20, 0.4);
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      background: rgba(8, 14, 32, 0.78);
+      color: var(--neon-cyan);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(0, 243, 255, 0.18);
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 12px rgba(0, 243, 255, 0.45);
+    }
+
+    .icon-btn.muted {
+      color: var(--neon-magenta);
+      border-color: rgba(255, 42, 133, 0.5);
+    }
+
+    /* ==================== MENU SCREENS ==================== */
+    .screen {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 74px 18px 20px;
+      background: radial-gradient(circle at center, rgba(10, 18, 42, 0.45) 0%, rgba(4, 6, 16, 0.82) 100%);
+      backdrop-filter: blur(4px);
+      overflow-y: auto;
+      transition: opacity 0.22s ease;
+    }
+
+    .screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .panel {
+      width: 100%;
+      max-width: 1080px;
+      max-height: calc(100vh - 96px);
+      overflow-y: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 0 48px rgba(0, 243, 255, 0.16), inset 0 0 24px rgba(0, 243, 255, 0.04);
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .panel-title {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(1.2rem, 3vw, 1.65rem);
+      font-weight: 900;
+      letter-spacing: 2.5px;
+      color: #ffffff;
+      text-shadow: 0 0 12px rgba(0, 243, 255, 0.55);
+    }
+
+    .back-btn {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .back-btn:hover {
+      border-color: var(--neon-cyan);
+      color: var(--neon-cyan);
+      background: rgba(0, 243, 255, 0.12);
+    }
+
+    /* Main Menu Hub */
+    .hub-card {
+      width: 100%;
+      max-width: 540px;
+      text-align: center;
+      padding: 34px 28px;
+    }
+
+    .game-title {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(2rem, 5.5vw, 3.1rem);
+      font-weight: 900;
+      letter-spacing: 4px;
+      line-height: 1.1;
+      background: linear-gradient(135deg, #ffffff 10%, var(--neon-cyan) 55%, var(--neon-magenta) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 16px rgba(0, 243, 255, 0.45));
+      margin-bottom: 8px;
+    }
+
+    .game-subtitle {
+      font-size: 0.96rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 26px;
+    }
+
+    .menu-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .primary-btn {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.98rem;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #040814;
+      background: linear-gradient(135deg, var(--neon-cyan), #62fbff);
+      border: none;
+      border-radius: 12px;
+      padding: 14px 24px;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(0, 243, 255, 0.5);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      width: 100%;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 32px rgba(0, 243, 255, 0.8);
+    }
+
+    .menu-btn {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: 1.8px;
+      text-transform: uppercase;
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(0, 243, 255, 0.28);
+      border-radius: 12px;
+      padding: 13px 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.15s ease;
+      width: 100%;
+    }
+
+    .menu-btn:hover {
+      background: rgba(0, 243, 255, 0.14);
+      border-color: var(--neon-cyan);
+      transform: translateX(3px);
+    }
+
+    .menu-badge {
+      font-size: 0.68rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(255, 42, 133, 0.2);
+      border: 1px solid rgba(255, 42, 133, 0.55);
+      color: #ff85b8;
+    }
+
+    .controls-mini {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      text-align: left;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }
+
+    .ctrl-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 6px 10px;
+    }
+
+    .ctrl-key {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.68rem;
+      color: var(--neon-cyan);
+      background: rgba(0, 243, 255, 0.12);
+      border: 1px solid rgba(0, 243, 255, 0.3);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    /* ==================== HANGAR / SHIP SELECT ==================== */
+    .hangar-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 22px;
+    }
+
+    @media (max-width: 840px) {
+      .hangar-grid { grid-template-columns: 1fr; }
+    }
+
+    .preview-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      border-radius: 14px;
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      background: radial-gradient(circle at center, rgba(12, 26, 56, 0.92) 0%, rgba(5, 8, 20, 0.98) 100%);
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    #hangarCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .preview-overlay {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .tag-pill {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.64rem;
+      letter-spacing: 1px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: rgba(5, 10, 24, 0.8);
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      color: var(--neon-cyan);
+    }
+
+    .tag-pill.playtest {
+      color: var(--neon-lime);
+      border-color: rgba(57, 255, 20, 0.45);
+      background: rgba(12, 32, 16, 0.8);
+    }
+
+    .stat-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: 96px 1fr 42px;
+      align-items: center;
+      gap: 10px;
+      font-family: 'Orbitron', monospace;
+      font-size: 0.66rem;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+    }
+
+    .stat-row-val { text-align: right; color: #fff; font-weight: 700; }
+
+    .size-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .size-tab {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 10px 8px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+
+    .size-tab small {
+      display: block;
+      font-size: 0.58rem;
+      font-weight: 500;
+      margin-top: 3px;
+      color: var(--neon-lime);
+    }
+
+    .size-tab.active {
+      color: #050814;
+      background: linear-gradient(135deg, var(--neon-cyan), #72fbff);
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 16px rgba(0, 243, 255, 0.45);
+    }
+
+    .size-tab.active small { color: #052218; font-weight: 700; }
+
+    .color-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+    }
+
+    .color-swatches { display: flex; gap: 8px; }
+
+    .color-swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .color-swatch.active {
+      border-color: #ffffff;
+      transform: scale(1.18);
+      box-shadow: 0 0 12px currentColor;
+    }
+
+    .slots-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 520px) { .slots-grid { grid-template-columns: 1fr; } }
+
+    .slot-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slot-label {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.6rem;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .slot-select {
+      width: 100%;
+      background: rgba(6, 12, 28, 0.92);
+      color: #ffffff;
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* ==================== PROGRESSION & UPGRADES ==================== */
+    .prog-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .prog-tab {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 7px 14px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .prog-tab:hover {
+      border-color: var(--neon-cyan);
+      color: var(--neon-cyan);
+    }
+
+    .prog-tab.active {
+      color: #050814;
+      background: linear-gradient(135deg, var(--neon-cyan), #72fbff);
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 14px rgba(0, 243, 255, 0.45);
+    }
+
+    .prog-section.hidden {
+      display: none;
+    }
+
+    .prog-section-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.86rem;
+      letter-spacing: 2px;
+      color: var(--neon-cyan);
+      margin: 14px 0 10px;
+      text-transform: uppercase;
+    }
+
+    .roadmap-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .road-card {
+      background: var(--panel-card);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .road-card.reached { border-color: rgba(57, 255, 20, 0.45); }
+
+    .road-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'Orbitron', monospace;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .upgrade-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+    }
+
+    .upgrade-card {
+      background: var(--panel-card);
+      border: 1px solid rgba(0, 243, 255, 0.25);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .mk-pips {
+      display: flex;
+      gap: 5px;
+      margin: 4px 0;
+    }
+
+    .mk-pip {
+      flex: 1;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .mk-pip.filled {
+      background: var(--neon-amber);
+      box-shadow: 0 0 8px rgba(255, 184, 0, 0.6);
+    }
+
+    .upgrade-btn {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--neon-amber);
+      background: rgba(255, 184, 0, 0.14);
+      color: var(--neon-amber);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .upgrade-btn:hover:not(:disabled) {
+      background: var(--neon-amber);
+      color: #050814;
+    }
+
+    .upgrade-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      border-color: rgba(255, 255, 255, 0.2);
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .stats-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 640px) { .stats-summary-grid { grid-template-columns: repeat(2, 1fr); } }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.3rem;
+      font-weight: 900;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+
+    /* ==================== ACTIVE SKILLS ==================== */
+    .skills-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+    }
+
+    .skill-card {
+      background: var(--panel-card);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .skill-card.equipped-q { border-color: var(--neon-cyan); box-shadow: 0 0 18px rgba(0, 243, 255, 0.2); }
+    .skill-card.equipped-e { border-color: var(--neon-magenta); box-shadow: 0 0 18px rgba(255, 42, 133, 0.2); }
+
+    .skill-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .slot-assign-btn {
+      flex: 1;
+      font-family: 'Orbitron', monospace;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 7px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .slot-assign-btn.active-q { background: var(--neon-cyan); color: #050814; border-color: var(--neon-cyan); }
+    .slot-assign-btn.active-e { background: var(--neon-magenta); color: #ffffff; border-color: var(--neon-magenta); }
+
+    /* ==================== POE2 CONSTELLATION TALENT TREE ==================== */
+    .poe-panel {
+      width: 100%;
+      max-width: 1240px;
+      height: calc(100vh - 94px);
+      display: flex;
+      flex-direction: column;
+      padding: 14px;
+      overflow: hidden;
+    }
+
+    .poe-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid rgba(0, 243, 255, 0.2);
+    }
+
+    .poe-controls-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .poe-search {
+      background: rgba(6, 12, 28, 0.92);
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      border-radius: 9px;
+      padding: 7px 12px;
+      color: #ffffff;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 0.92rem;
+      font-weight: 600;
+      width: 210px;
+      outline: none;
+    }
+
+    .poe-search:focus {
+      border-color: var(--neon-amber);
+      box-shadow: 0 0 12px rgba(255, 184, 0, 0.35);
+    }
+
+    .poe-btn {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .poe-btn:hover {
+      border-color: var(--neon-cyan);
+      color: var(--neon-cyan);
+      background: rgba(0, 243, 255, 0.12);
+    }
+
+    .poe-btn.active-refund {
+      border-color: var(--neon-crimson);
+      color: #ffffff;
+      background: rgba(255, 51, 85, 0.35);
+      box-shadow: 0 0 14px rgba(255, 51, 85, 0.5);
+    }
+
+    .poe-viewport {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      border-radius: 14px;
+      border: 1px solid rgba(0, 243, 255, 0.28);
+      background: radial-gradient(circle at center, #0a1228 0%, #040712 100%);
+      overflow: hidden;
+      cursor: grab;
+    }
+
+    .poe-viewport:active { cursor: grabbing; }
+
+    #poeCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .poe-hint {
+      position: absolute;
+      bottom: 10px;
+      left: 12px;
+      font-family: 'Orbitron', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      background: rgba(5, 9, 22, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 5px 10px;
+      border-radius: 8px;
+      pointer-events: none;
+    }
+
+    .poe-tooltip {
+      position: fixed;
+      z-index: 60;
+      width: 270px;
+      pointer-events: none;
+      background: rgba(7, 11, 24, 0.96);
+      border: 1px solid rgba(0, 243, 255, 0.55);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: 0 10px 34px rgba(0, 0, 0, 0.75), 0 0 18px rgba(0, 243, 255, 0.2);
+      backdrop-filter: blur(8px);
+      display: none;
+    }
+
+    .poe-tt-tier {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.6rem;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+
+    .poe-tt-name {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.9rem;
+      font-weight: 900;
+      color: #ffffff;
+      margin-bottom: 6px;
+    }
+
+    .poe-tt-stats {
+      font-size: 0.9rem;
+      color: #d8ebff;
+      line-height: 1.3;
+      margin-bottom: 6px;
+    }
+
+    .poe-tt-flavor {
+      font-size: 0.78rem;
+      font-style: italic;
+      color: var(--text-muted);
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: 6px;
+      margin-bottom: 6px;
+    }
+
+    .poe-tt-status {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.64rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    /* ==================== IN-GAME HUD ==================== */
+    .hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 15;
+    }
+
+    .hud.hidden { display: none; }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .score-display {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(1.3rem, 3vw, 2rem);
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #ffffff;
+      text-shadow: 0 0 12px rgba(0, 243, 255, 0.75);
+      line-height: 1;
+    }
+
+    .sub-label {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.66rem;
+      letter-spacing: 1.4px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .lives-row { display: flex; gap: 6px; margin-top: 4px; }
+
+    .wave-badge {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: rgba(0, 243, 255, 0.12);
+      border: 1px solid rgba(0, 243, 255, 0.4);
+      color: var(--neon-cyan);
+    }
+
+    .hud-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      background: rgba(8, 14, 32, 0.76);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 7px 11px;
+      backdrop-filter: blur(6px);
+      min-width: 135px;
+    }
+
+    .status-header {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'Orbitron', monospace;
+      font-size: 0.64rem;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+      color: var(--text-muted);
+    }
+
+    .skill-hud-row {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .skill-hud-btn {
+      min-width: 82px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(0, 243, 255, 0.45);
+      background: rgba(8, 16, 36, 0.82);
+      color: #ffffff;
+      font-family: 'Orbitron', monospace;
+      font-size: 0.64rem;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .skill-hud-btn.cooling { opacity: 0.55; border-color: rgba(255, 255, 255, 0.18); }
+
+    /* Wave Banner */
+    .wave-banner {
+      position: fixed;
+      top: 28%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.9);
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(1.8rem, 5vw, 3.4rem);
+      font-weight: 900;
+      letter-spacing: 5px;
+      color: #ffffff;
+      text-shadow: 0 0 20px var(--neon-cyan);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      z-index: 18;
+      text-align: center;
+    }
+
+    .wave-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+    /* Draft & Game Over Modals */
+    .draft-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    @media (max-width: 680px) { .draft-grid { grid-template-columns: 1fr; } }
+
+    .draft-card {
+      background: var(--panel-card);
+      border: 1px solid rgba(0, 243, 255, 0.4);
+      border-radius: 14px;
+      padding: 16px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: left;
+    }
+
+    .draft-card:hover {
+      border-color: var(--neon-amber);
+      background: rgba(255, 184, 0, 0.1);
+      transform: translateY(-3px);
+    }
+
+    /* Mobile Touch Controls */
+    .touch-controls {
+      position: fixed;
+      bottom: 72px;
+      left: 14px;
+      right: 14px;
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 16;
+    }
+
+    @media (pointer: coarse) {
+      .touch-controls.active { display: flex; }
+    }
+
+    .touch-cluster { display: flex; gap: 10px; pointer-events: auto; }
+
+    .touch-btn {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 243, 255, 0.5);
+      background: rgba(8, 16, 36, 0.72);
+      color: var(--neon-cyan);
+      font-family: 'Orbitron', monospace;
+      font-size: 0.72rem;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- PERSISTENT TOP STATUS BAR -->
+  <header id="topBar" class="top-bar">
+    <div class="pilot-cluster">
+      <div class="level-pill">
+        <span class="level-num" id="topLevel">LV. 1</span>
+        <div class="xp-mini-wrap">
+          <div class="xp-mini-label">
+            <span>PILOT XP</span>
+            <span id="topXpText">0 / 250</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill xp-fill" id="topXpFill"></div></div>
+        </div>
+      </div>
+      <div class="stat-chip talents" id="topTalentChip">TALENTS: 1 PT</div>
+      <div class="stat-chip scrap" id="topScrapChip">SCRAP: 0</div>
+      <div class="stat-chip high" id="topHighChip">BEST: 0</div>
+    </div>
+    <div class="top-actions">
+      <button class="dev-btn" id="devBoostBtn" title="Add 500 Pilot XP & 500 Scrap to test progression">DEV TEST: +500 XP / +500 SCRAP</button>
+      <button class="icon-btn" id="topMuteBtn" title="Toggle Audio">🔊</button>
+    </div>
+  </header>
+
+  <!-- 1. MAIN MENU HUB -->
+  <section id="screenMenu" class="screen">
+    <div class="panel hub-card">
+      <h1 class="game-title">NEON VECTOR<br/>ASTEROIDS</h1>
+      <p class="game-subtitle">Modular Hangar &bull; Arcade Progression</p>
+      <div class="menu-stack">
+        <button class="primary-btn" id="btnOpenHangar">NEW GAME &mdash; SELECT SHIP &amp; LAUNCH</button>
+        <button class="menu-btn" id="btnOpenProgression">
+          <span>SHIP PROGRESSION, UPGRADES &amp; SKILLS</span>
+          <span class="menu-badge" id="menuScrapBadge">MK. I–V &bull; Q/E</span>
+        </button>
+        <button class="menu-btn" id="btnOpenTalents">
+          <span>PILOT TALENTS</span>
+          <span class="menu-badge" id="menuTalentBadge">1 PT</span>
+        </button>
+      </div>
+      <div class="controls-mini">
+        <div class="ctrl-item"><span>Steer / Thrust</span><span class="ctrl-key">WASD / ARROWS</span></div>
+        <div class="ctrl-item"><span>Fire Weapons</span><span class="ctrl-key">SPACE</span></div>
+        <div class="ctrl-item"><span>Boost Dash</span><span class="ctrl-key">SHIFT</span></div>
+        <div class="ctrl-item"><span>Active Skills</span><span class="ctrl-key">Q / E</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. NEW GAME: SHIP SELECT & MODULAR HANGAR -->
+  <section id="screenHangar" class="screen hidden">
+    <div class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">SHIP SELECT &amp; MODULAR HANGAR</h2>
+        <button class="back-btn" data-nav="menu">&larr; MAIN MENU</button>
+      </div>
+      <div class="hangar-grid">
+        <div>
+          <div class="preview-frame">
+            <canvas id="hangarCanvas"></canvas>
+            <div class="preview-overlay">
+              <span class="tag-pill" id="previewClassTag">SMALL &bull; INTERCEPTOR</span>
+              <span class="tag-pill playtest" id="previewReqTag">PLAYTEST UNLOCKED &bull; Future Req: Lv. 1</span>
+            </div>
+          </div>
+          <div class="stat-bars" id="hangarStats"></div>
+        </div>
+        <div>
+          <div class="size-tabs" id="sizeTabs">
+            <button class="size-tab active" data-size="small">SMALL<br/>INTERCEPTOR<small>OPEN &bull; Future Lv. 1</small></button>
+            <button class="size-tab" data-size="medium">MEDIUM<br/>VANGUARD<small>OPEN &bull; Future Lv. 5</small></button>
+            <button class="size-tab" data-size="large">LARGE<br/>DREADNOUGHT<small>OPEN &bull; Future Lv. 12</small></button>
+          </div>
+          <div class="color-row">
+            <span class="slot-label">NEON ACCENT COLOR</span>
+            <div class="color-swatches" id="colorSwatches"></div>
+          </div>
+          <div class="slots-grid" id="modularSlots"></div>
+          <button class="primary-btn" id="btnLaunchMission">LAUNCH MISSION</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. UNIFIED SHIP PROGRESSION, UPGRADES & ACTIVE SKILLS -->
+  <section id="screenProgression" class="screen hidden">
+    <div class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">SHIP PROGRESSION, UPGRADES &amp; SKILLS</h2>
+        <button class="back-btn" data-nav="menu">&larr; MAIN MENU</button>
+      </div>
+      <div class="prog-tabs" id="progTabs">
+        <button class="prog-tab active" data-ptab="all">ALL</button>
+        <button class="prog-tab" data-ptab="upgrades">MK. I–V UPGRADES</button>
+        <button class="prog-tab" data-ptab="skills">ACTIVE SKILLS (Q/E)</button>
+        <button class="prog-tab" data-ptab="roadmap">ROADMAP &amp; STATS</button>
+      </div>
+
+      <div class="prog-section" data-psec="upgrades">
+        <div class="prog-section-title">COMPONENT UPGRADES (MK. I &rarr; MK. V)</div>
+        <div class="upgrade-grid" id="upgradeGrid"></div>
+      </div>
+
+      <div class="prog-section" data-psec="skills">
+        <div class="prog-section-title">ACTIVE PILOT SKILLS (Q / E)</div>
+        <p style="color:var(--text-muted); margin-bottom:12px; font-size:0.9rem;">
+          Small &amp; Medium ships use <strong style="color:var(--neon-cyan);">Slot Q</strong>. Large Dreadnoughts can trigger both <strong style="color:var(--neon-cyan);">Slot Q</strong> and <strong style="color:var(--neon-magenta);">Slot E</strong>. All skills are unlocked for playtesting.
+        </p>
+        <div class="skills-grid" id="skillsGrid"></div>
+      </div>
+
+      <div class="prog-section" data-psec="roadmap">
+        <div class="prog-section-title">PILOT LEVEL UNLOCK ROADMAP (ALL PLAYABLE NOW)</div>
+        <div class="roadmap-grid" id="roadmapGrid"></div>
+        <div class="prog-section-title">COMBAT MILESTONES</div>
+        <div class="stats-summary-grid" id="combatStatsGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. PERMANENT PILOT TALENT TREE (POE2 CONSTELLATION) -->
+  <section id="screenTalents" class="screen hidden">
+    <div class="panel poe-panel">
+      <div class="poe-toolbar">
+        <div>
+          <h2 class="panel-title" style="font-size:1.25rem;">PASSIVE SKILL TREE</h2>
+          <div class="sub-label" id="talentPointsSummary" style="margin-top:2px; color:var(--neon-magenta);">AVAILABLE POINTS: 1</div>
+        </div>
+        <div class="poe-controls-group">
+          <input type="text" id="poeSearch" class="poe-search" placeholder="Search (shield, crit, boost...)" />
+          <button class="poe-btn" id="poeRefundToggle" title="Click allocated nodes to refund">REFUND MODE: OFF</button>
+          <button class="poe-btn" id="poeZoomIn">+</button>
+          <button class="poe-btn" id="poeZoomOut">&minus;</button>
+          <button class="poe-btn" id="poeResetView">CENTER</button>
+          <button class="poe-btn" id="btnRespecTalents" style="border-color:var(--neon-amber); color:var(--neon-amber);">FREE RESPEC ALL</button>
+          <button class="back-btn" data-nav="menu">&larr; MENU</button>
+        </div>
+      </div>
+      <div class="poe-viewport" id="poeViewport">
+        <canvas id="poeCanvas"></canvas>
+        <div class="poe-hint">DRAG TO PAN &bull; SCROLL TO ZOOM &bull; LEFT-CLICK: ALLOCATE &bull; RIGHT-CLICK: REFUND</div>
+      </div>
+    </div>
+  </section>
+  <div id="poeTooltip" class="poe-tooltip"></div>
+
+  <!-- IN-GAME HUD -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-top">
+      <div>
+        <div class="score-display" id="hudScore">0</div>
+        <div class="sub-label">SCRAP: <span id="hudScrap" style="color:var(--neon-amber);">0</span> &bull; RUN LV. <span id="hudRunLv" style="color:var(--neon-cyan);">1</span></div>
+        <div class="lives-row" id="hudLives"></div>
+      </div>
+      <div style="text-align:center;">
+        <div class="wave-badge" id="hudWave">WAVE 1</div>
+        <div id="hudComboWrap" style="margin-top:6px; opacity:0; transition:opacity 0.2s;">
+          <div class="sub-label" id="hudComboText" style="color:var(--neon-amber); font-weight:700;">1x COMBO</div>
+          <div class="bar-track" style="width:120px; margin:3px auto 0;"><div class="bar-fill combo-fill" id="hudComboFill"></div></div>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; pointer-events:auto;">
+        <button class="icon-btn" id="hudMuteBtn" title="Toggle Audio">🔊</button>
+        <button class="icon-btn" id="hudPauseBtn" title="Pause / Menu">❚❚</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <div class="status-pill">
+          <div class="status-header"><span>BOOST [SHIFT]</span><span id="hudDashState">READY</span></div>
+          <div class="bar-track"><div class="bar-fill dash-fill" id="hudDashFill" style="width:100%;"></div></div>
+        </div>
+        <div class="status-pill" id="hudShieldPill">
+          <div class="status-header"><span>SHIELD</span><span id="hudShieldText">0 / 0</span></div>
+          <div class="bar-track"><div class="bar-fill shield-fill" id="hudShieldFill" style="width:0%;"></div></div>
+        </div>
+        <div class="status-pill">
+          <div class="status-header"><span>RUN XP</span><span id="hudRunXpText">0%</span></div>
+          <div class="bar-track"><div class="bar-fill xp-fill" id="hudRunXpFill" style="width:0%;"></div></div>
+        </div>
+      </div>
+      <div class="skill-hud-row" id="hudSkillsRow"></div>
+    </div>
+  </div>
+
+  <!-- WAVE BANNER -->
+  <div id="waveBanner" class="wave-banner">WAVE 1</div>
+
+  <!-- MOBILE TOUCH CONTROLS -->
+  <div id="touchControls" class="touch-controls">
+    <div class="touch-cluster">
+      <button class="touch-btn" id="tcLeft">&larr;</button>
+      <button class="touch-btn" id="tcRight">&rarr;</button>
+      <button class="touch-btn" id="tcThrust">THR</button>
+    </div>
+    <div class="touch-cluster">
+      <button class="touch-btn" id="tcBoost">DASH</button>
+      <button class="touch-btn" id="tcFire" style="border-color:var(--neon-magenta); color:var(--neon-magenta);">FIRE</button>
+    </div>
+  </div>
+
+  <!-- IN-RUN LEVEL-UP DRAFT MODAL -->
+  <section id="screenDraft" class="screen hidden" style="z-index:45;">
+    <div class="panel" style="max-width:780px; text-align:center;">
+      <h2 class="panel-title" style="color:var(--neon-amber);">RUN LEVEL UP!</h2>
+      <p style="color:var(--text-muted); margin-top:4px;">Select 1 temporary perk for this mission:</p>
+      <div class="draft-grid" id="draftGrid"></div>
+    </div>
+  </section>
+
+  <!-- PAUSE MODAL -->
+  <section id="screenPause" class="screen hidden" style="z-index:45;">
+    <div class="panel" style="max-width:420px; text-align:center;">
+      <h2 class="panel-title" style="margin-bottom:18px;">MISSION PAUSED</h2>
+      <div class="menu-stack">
+        <button class="primary-btn" id="btnResumeGame">RESUME MISSION</button>
+        <button class="menu-btn" id="btnAbortToMenu"><span>RETURN TO MAIN MENU</span><span>&rarr;</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- GAME OVER / MISSION SUMMARY -->
+  <section id="screenGameOver" class="screen hidden" style="z-index:45;">
+    <div class="panel" style="max-width:500px; text-align:center;">
+      <h2 class="panel-title" style="color:var(--neon-magenta); margin-bottom:6px;">MISSION COMPLETE</h2>
+      <p id="goLevelBanner" style="color:var(--neon-lime); font-family:'Orbitron',monospace; font-size:0.82rem; margin-bottom:16px;"></p>
+      <div class="stats-summary-grid" style="grid-template-columns:repeat(2,1fr); margin-bottom:20px;">
+        <div class="stat-box"><div class="sub-label">SCORE</div><div class="stat-val" id="goScore">0</div></div>
+        <div class="stat-box"><div class="sub-label">WAVE REACHED</div><div class="stat-val" id="goWave">1</div></div>
+        <div class="stat-box"><div class="sub-label">PILOT XP EARNED</div><div class="stat-val" id="goXp" style="color:var(--neon-cyan);">+0</div></div>
+        <div class="stat-box"><div class="sub-label">SCRAP EARNED</div><div class="stat-val" id="goScrap" style="color:var(--neon-amber);">+0</div></div>
+      </div>
+      <div class="menu-stack">
+        <button class="primary-btn" id="btnPlayAgain">LAUNCH AGAIN</button>
+        <button class="menu-btn" id="btnGoMainMenu"><span>MAIN MENU / HANGAR</span><span>&rarr;</span></button>
+      </div>
+    </div>
+  </section>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ==================== CONSTANTS & DATA DEFINITIONS ==================== */
+  const SAVE_KEY = 'neonVectorAsteroids_v4';
+
+  const NEON_COLORS = {
+    cyan:    { name: 'Cyan',    hex: '#00f3ff' },
+    magenta: { name: 'Magenta', hex: '#ff2a85' },
+    lime:    { name: 'Lime',    hex: '#39ff14' },
+    amber:   { name: 'Amber',   hex: '#ffb800' },
+    crimson: { name: 'Crimson', hex: '#ff3355' }
+  };
+
+  const SHIP_CLASSES = {
+    small: {
+      name: 'Interceptor', tier: 'Small', futureLv: 1, radius: 14,
+      baseSpeed: 390, baseAccel: 560, baseTurn: 5.4, baseShield: 0, baseLives: 3, skillSlots: 1,
+      slots: ['chassis', 'wings', 'thrusters', 'weapon'],
+      chassisOpts: [{ id: 'needle', name: 'Needle Dart' }, { id: 'delta', name: 'Delta Blade' }]
+    },
+    medium: {
+      name: 'Vanguard', tier: 'Medium', futureLv: 5, radius: 18,
+      baseSpeed: 325, baseAccel: 440, baseTurn: 4.3, baseShield: 60, baseLives: 3, skillSlots: 1,
+      slots: ['chassis', 'cockpit', 'wings', 'thrusters', 'weapon', 'shieldCore'],
+      chassisOpts: [{ id: 'diamond', name: 'Diamond Hull' }, { id: 'stealth', name: 'Stealth Arrow' }]
+    },
+    large: {
+      name: 'Dreadnought', tier: 'Large', futureLv: 12, radius: 24,
+      baseSpeed: 260, baseAccel: 330, baseTurn: 3.3, baseShield: 120, baseLives: 4, skillSlots: 2,
+      slots: ['chassis', 'cockpit', 'wings', 'thrusters', 'weapon', 'secondary', 'shieldCore', 'prow'],
+      chassisOpts: [{ id: 'hex', name: 'Hex Battleship' }, { id: 'cruiser', name: 'Heavy Cruiser' }]
+    }
+  };
+
+  const PART_OPTIONS = {
+    cockpit: [
+      { id: 'classic', name: 'Classic Canopy' },
+      { id: 'visor',   name: 'Armored Visor (+10 Shield)' },
+      { id: 'holo',    name: 'Holographic Dome (+8% Turn)' }
+    ],
+    wings: [
+      { id: 'swept',      name: 'Swept Wings (Balanced)' },
+      { id: 'forward',    name: 'Forward-Swept (+14% Turn)' },
+      { id: 'heavyDelta', name: 'Heavy Delta (+15 Shield)' },
+      { id: 'twinBoom',   name: 'Twin-Boom (+8% Speed)' }
+    ],
+    thrusters: [
+      { id: 'singleIon',       name: 'Single Ion (Balanced)' },
+      { id: 'twinAfterburner', name: 'Twin Afterburner (+12% Accel)' },
+      { id: 'quadPlasma',      name: 'Quad Plasma (+14% Speed, -12% Boost CD)' }
+    ],
+    weapon: [
+      { id: 'pulse',   name: 'Pulse Cannon (Fast)' },
+      { id: 'twin',    name: 'Twin Blasters (Dual)' },
+      { id: 'spread',  name: 'Spread Repeater (3-Way)' },
+      { id: 'railgun', name: 'Railgun (Piercing High Dmg)' }
+    ],
+    secondary: [
+      { id: 'none',        name: 'None' },
+      { id: 'turret',      name: 'Dorsal Auto-Turret' },
+      { id: 'sideCannons', name: 'Flanking Side Cannons' },
+      { id: 'missiles',    name: 'Homing Missile Pods' }
+    ],
+    shieldCore: [
+      { id: 'standard',   name: 'Standard Ring' },
+      { id: 'hex',        name: 'Hex Barrier (+35 Shield)' },
+      { id: 'overcharge', name: 'Overcharge Core (+45% Regen)' }
+    ],
+    prow: [
+      { id: 'ramming',   name: 'Ramming Prow (Boost Destroys Rocks)' },
+      { id: 'magnet',    name: 'Magnet Collector (+90% Pull Radius)' },
+      { id: 'overdrive', name: 'Overdrive Reactor (+15% Fire Rate)' }
+    ]
+  };
+
+  const ACTIVE_SKILLS = {
+    emp:       { id: 'emp',       name: 'EMP Shockwave',    futureLv: 2,  cd: 18, color: '#00f3ff', desc: 'Deletes all enemy projectiles, stuns UFOs for 3s, and shatters nearby small asteroids.' },
+    overdrive: { id: 'overdrive', name: 'Weapon Overdrive', futureLv: 4,  cd: 20, color: '#ff2a85', desc: '+60% fire rate for 5 seconds with intense neon muzzle overdrive.' },
+    chrono:    { id: 'chrono',    name: 'Chrono Field',     futureLv: 7,  cd: 25, color: '#b537ff', desc: 'Slows all asteroids and enemy shots by 65% for 4 seconds while you move at full speed.' },
+    drone:     { id: 'drone',     name: 'Escort Drone',     futureLv: 10, cd: 30, color: '#39ff14', desc: 'Deploys an autonomous neon wingman for 12s that orbits you and auto-fires at threats.' },
+    warp:      { id: 'warp',      name: 'Warp Blink',       futureLv: 14, cd: 12, color: '#ffb800', desc: 'Instantly teleports forward along your heading with brief invulnerability & plasma wake.' }
+  };
+
+  /* ==================== POE2 CONSTELLATION SKILL TREE DATA (~48 NODES) ==================== */
+  const SECTOR_COLORS = {
+    core: '#ffffff',
+    gunnery: '#ff3b6b',
+    engineering: '#00e5ff',
+    navigation: '#39ff14',
+    hybrid_ge: '#b56bff',
+    hybrid_en: '#00ffaa',
+    hybrid_ng: '#ffb800'
+  };
+
+  function polar(deg, r) {
+    const rad = (deg * Math.PI) / 180;
+    return { x: Math.round(Math.cos(rad) * r), y: Math.round(Math.sin(rad) * r) };
+  }
+
+  function buildPoETree() {
+    const nodes = [];
+    const edges = [];
+    const add = (id, name, tier, sector, deg, r, stats, desc, flavor, icon = 'dot') => {
+      const p = r === 0 ? { x: 0, y: 0 } : polar(deg, r);
+      nodes.push({ id, name, tier, sector, x: p.x, y: p.y, stats, desc, flavor, icon });
+    };
+    const link = (a, b) => edges.push([a, b]);
+
+    // CENTER ORIGIN
+    add('core', 'Pilot Core', 'core', 'core', 0, 0, {}, 'Origin of all pilot neural pathways.', 'Every legend begins with a single spark.', 'star');
+
+    // ==================== TOP SECTOR: GUNNERY (-90 deg) ====================
+    add('g_s1', 'Rapid Cycling I', 'small', 'gunnery', -90, 95, { fireRatePct: 3 }, '+3% Weapon Fire Rate', 'Tuned capacitor discharge.');
+    add('g_s2', 'Muzzle Velocity I', 'small', 'gunnery', -106, 165, { shotSpeedPct: 4 }, '+4% Projectile Speed', 'Magnetic rail acceleration.');
+    add('g_s3', 'Targeting Optics I', 'small', 'gunnery', -74, 165, { critChance: 3 }, '+3% Critical Strike Chance', 'Sub-millimeter lock-on.');
+    add('g_n1', 'Calibrated Barrels', 'notable', 'gunnery', -116, 240, { fireRatePct: 10, shotSpeedPct: 12 }, '+10% Fire Rate, +12% Projectile Speed', 'Precision-bored plasma conduits.', 'crosshair');
+    add('g_n2', 'Critical Payload', 'notable', 'gunnery', -64, 240, { critChance: 10 }, '+10% Critical Strike Chance (2x Damage)', 'Overpressurized warhead cores.', 'burst');
+    add('g_s4', 'Rapid Cycling II', 'small', 'gunnery', -90, 225, { fireRatePct: 4 }, '+4% Weapon Fire Rate', 'Dual-phase cooling.');
+    add('g_s5', 'Fragmentation I', 'small', 'gunnery', -104, 305, { fireRatePct: 3, critChance: 2 }, '+3% Fire Rate, +2% Crit Chance', 'Scored casing alloys.');
+    add('g_s6', 'Hunter Protocols I', 'small', 'gunnery', -76, 305, { ufoDmgPct: 10 }, '+10% Damage vs UFOs', 'Saucer frequency scanner.');
+    add('g_n3', 'Shrapnel Burst', 'notable', 'gunnery', -114, 370, { shrapnel: 4 }, 'Destroyed asteroids burst 4 plasma splinters', 'Leave nothing intact.', 'shrapnel');
+    add('g_n4', 'Bounty Hunter', 'notable', 'gunnery', -66, 370, { ufoDmgPct: 35 }, '+35% Bonus Damage against UFOs', 'High-value target elimination.', 'skull');
+    add('g_s7', 'Overload Conduit', 'small', 'gunnery', -90, 355, { fireRatePct: 5, shotSpeedPct: 5 }, '+5% Fire Rate, +5% Shot Speed', 'Bypassing thermal limiters.');
+    add('g_k1', 'OVERCHARGED CORE', 'keystone', 'gunnery', -90, 445, { overcharge: 1 }, 'KEYSTONE: Every 10th shot automatically fires a piercing rail beam.', 'Unleash the raw fury of your reactor.', 'rail');
+
+    link('core', 'g_s1'); link('g_s1', 'g_s2'); link('g_s1', 'g_s3'); link('g_s1', 'g_s4');
+    link('g_s2', 'g_n1'); link('g_s3', 'g_n2'); link('g_s4', 'g_s5'); link('g_s4', 'g_s6');
+    link('g_n1', 'g_s5'); link('g_n2', 'g_s6'); link('g_s5', 'g_n3'); link('g_s6', 'g_n4');
+    link('g_s5', 'g_s7'); link('g_s6', 'g_s7'); link('g_n3', 'g_k1'); link('g_n4', 'g_k1'); link('g_s7', 'g_k1');
+
+    // ==================== BOTTOM-RIGHT SECTOR: ENGINEERING (30 deg) ====================
+    add('e_s1', 'Shield Matrix I', 'small', 'engineering', 30, 95, { shieldCapPct: 8 }, '+8% Maximum Shield Capacity', 'Layered harmonic emitters.');
+    add('e_s2', 'Fast Recharge I', 'small', 'engineering', 14, 165, { shieldDelayPct: 6 }, '-6% Shield Recharge Delay', 'Auxiliary battery banks.');
+    add('e_s3', 'Tractor Coil I', 'small', 'engineering', 46, 165, { magnetPct: 15 }, '+15% Pickup Magnet Radius', 'Expanded gravitic field.');
+    add('e_n1', 'Reinforced Capacitors', 'notable', 'engineering', 4, 240, { shieldCapPct: 22, shieldDelayPct: 12 }, '+22% Max Shield, -12% Recharge Delay', 'Military-grade containment.', 'shield');
+    add('e_n2', 'Tractor Array', 'notable', 'engineering', 56, 240, { magnetPct: 50 }, '+50% Scrap, XP & Power-Up Magnet Radius', 'Nothing escapes the pull.', 'magnet');
+    add('e_s4', 'Shield Matrix II', 'small', 'engineering', 30, 225, { shieldCapPct: 10 }, '+10% Maximum Shield Capacity', 'Reinforced projector nodes.');
+    add('e_s5', 'Phase Buffer I', 'small', 'engineering', 16, 305, { phaseBonus: 0.15 }, '+0.15s Boost & Respawn Invulnerability', 'Micro-phase shift.');
+    add('e_s6', 'Bulkhead Plating I', 'small', 'engineering', 44, 305, { shieldCapPct: 8, magnetPct: 15 }, '+8% Max Shield, +15% Magnet Radius', 'Composite hull weave.');
+    add('e_n3', 'Emergency Phase', 'notable', 'engineering', 6, 370, { phaseBonus: 0.45 }, '+0.45s Boost & Respawn Invulnerability Frames', 'Blink out of danger.', 'phase');
+    add('e_n4', 'Hull Plating', 'notable', 'engineering', 54, 370, { extraLives: 1 }, 'Start every mission with +1 Extra Life', 'Built to survive the void.', 'heart');
+    add('e_s7', 'Aegis Capacitor', 'small', 'engineering', 30, 355, { shieldCapPct: 12 }, '+12% Maximum Shield Capacity', 'Volatile defensive charge.');
+    add('e_k1', 'AEGIS NOVA', 'keystone', 'engineering', 30, 445, { aegis: 1 }, 'KEYSTONE: Shield break unleashes a blast that clears enemy bullets and knocks back asteroids.', 'Turn your breaking point into a weapon.', 'nova');
+
+    link('core', 'e_s1'); link('e_s1', 'e_s2'); link('e_s1', 'e_s3'); link('e_s1', 'e_s4');
+    link('e_s2', 'e_n1'); link('e_s3', 'e_n2'); link('e_s4', 'e_s5'); link('e_s4', 'e_s6');
+    link('e_n1', 'e_s5'); link('e_n2', 'e_s6'); link('e_s5', 'e_n3'); link('e_s6', 'e_n4');
+    link('e_s5', 'e_s7'); link('e_s6', 'e_s7'); link('e_n3', 'e_k1'); link('e_n4', 'e_k1'); link('e_s7', 'e_k1');
+
+    // ==================== BOTTOM-LEFT SECTOR: NAVIGATION (150 deg) ====================
+    add('n_s1', 'Gyro Thrusters I', 'small', 'navigation', 150, 95, { turnPct: 4 }, '+4% Ship Turn Speed', 'Micro-RCS vernier jets.');
+    add('n_s2', 'Boost Coolant I', 'small', 'navigation', 134, 165, { boostCdPct: 4 }, '-4% Shift-Boost Cooldown', 'Liquid nitrogen injectors.');
+    add('n_s3', 'Salvage Scanner I', 'small', 'navigation', 166, 165, { scrapXpPct: 8 }, '+8% Scrap & Pilot XP Earned', 'Automated debris assay.');
+    add('n_n1', 'Vector Thrusters', 'notable', 'navigation', 124, 240, { turnPct: 14, boostCdPct: 12 }, '+14% Turn Speed, -12% Boost Cooldown', 'Dance between the rocks.', 'thruster');
+    add('n_n2', 'Scavenger Protocol', 'notable', 'navigation', 176, 240, { scrapXpPct: 25 }, '+25% Scrap & Pilot XP Earned', 'Every fragment has value.', 'scrap');
+    add('n_s4', 'Gyro Thrusters II', 'small', 'navigation', 150, 225, { turnPct: 5, boostCdPct: 4 }, '+5% Turn Speed, -4% Boost Cooldown', 'Zero-G agility tuning.');
+    add('n_s5', 'Rhythm Lock I', 'small', 'navigation', 136, 305, { comboBonus: 1 }, '+1 Max Combo Cap & Slower Decay', 'Flow state telemetry.');
+    add('n_s6', 'Fortune Array I', 'small', 'navigation', 164, 305, { luckyPct: 10 }, '+10% Power-Up Drop Rate', 'Probability calibration.');
+    add('n_n3', 'Combo Maestro', 'notable', 'navigation', 126, 370, { comboBonus: 2 }, '+2 Max Combo Cap & 30% Slower Combo Decay', 'Keep the chain alive.', 'combo');
+    add('n_n4', 'Lucky Drops', 'notable', 'navigation', 174, 370, { luckyPct: 25 }, '+25% Higher Power-Up Drop Rate', 'The void provides.', 'clover');
+    add('n_s7', 'Kinetic Recovery', 'small', 'navigation', 150, 355, { boostCdPct: 6, scrapXpPct: 8 }, '-6% Boost CD, +8% Scrap & XP', 'Regenerative drive coils.');
+    add('n_k1', 'MOMENTUM ENGINE', 'keystone', 'navigation', 150, 445, { momentum: 1 }, 'KEYSTONE: Boost-dashing through Scrap or Power-ups refunds 50% Boost cooldown.', 'Never stop moving.', 'lightning');
+
+    link('core', 'n_s1'); link('n_s1', 'n_s2'); link('n_s1', 'n_s3'); link('n_s1', 'n_s4');
+    link('n_s2', 'n_n1'); link('n_s3', 'n_n2'); link('n_s4', 'n_s5'); link('n_s4', 'n_s6');
+    link('n_n1', 'n_s5'); link('n_n2', 'n_s6'); link('n_s5', 'n_n3'); link('n_s6', 'n_n4');
+    link('n_s5', 'n_s7'); link('n_s6', 'n_s7'); link('n_n3', 'n_k1'); link('n_n4', 'n_k1'); link('n_s7', 'n_k1');
+
+    // ==================== 3 OUTER HYBRID BRIDGE ARCS ====================
+    // Gunnery + Engineering Bridge (-30 deg)
+    add('h_ge1', 'Armored Optics', 'small', 'hybrid_ge', -46, 325, { fireRatePct: 3, shieldCapPct: 6 }, '+3% Fire Rate, +6% Max Shield', 'Shield-linked fire control.');
+    add('h_ge2', 'Capacitor Feed', 'small', 'hybrid_ge', -14, 325, { critChance: 3, shieldDelayPct: 5 }, '+3% Crit Chance, -5% Shield Delay', 'Shared power bus.');
+    add('h_ge_k', 'SIEGE CAPACITOR', 'keystone', 'hybrid_ge', -30, 385, { siegeCapacitor: 1 }, 'HYBRID KEYSTONE: +20% Weapon Damage while your Shield is above 50%.', 'Channel defensive energy straight into the barrels.', 'diamond');
+    link('g_n2', 'h_ge1'); link('g_n4', 'h_ge1'); link('e_n1', 'h_ge2'); link('e_n3', 'h_ge2');
+    link('h_ge1', 'h_ge_k'); link('h_ge2', 'h_ge_k');
+
+    // Engineering + Navigation Bridge (90 deg)
+    add('h_en1', 'Kinetic Shielding', 'small', 'hybrid_en', 74, 325, { shieldCapPct: 6, boostCdPct: 4 }, '+6% Max Shield, -4% Boost CD', 'Friction-charged barriers.');
+    add('h_en2', 'Slipstream Coils', 'small', 'hybrid_en', 106, 325, { magnetPct: 15, turnPct: 4 }, '+15% Magnet Radius, +4% Turn Speed', 'Harmonic thruster wake.');
+    add('h_en_k', 'PHASE SIPHON', 'keystone', 'hybrid_en', 90, 385, { phaseSiphon: 1 }, 'HYBRID KEYSTONE: Boost-dashing through an asteroid restores 15% Shield.', 'Drink the kinetic impact.', 'diamond');
+    link('e_n2', 'h_en1'); link('e_n4', 'h_en1'); link('n_n1', 'h_en2'); link('n_n3', 'h_en2');
+    link('h_en1', 'h_en_k'); link('h_en2', 'h_en_k');
+
+    // Navigation + Gunnery Bridge (210 deg)
+    add('h_ng1', 'Strafe Gyros', 'small', 'hybrid_ng', 194, 325, { turnPct: 4, fireRatePct: 3 }, '+4% Turn Speed, +3% Fire Rate', 'High-G weapon stabilization.');
+    add('h_ng2', 'Afterburn Loader', 'small', 'hybrid_ng', 226, 325, { boostCdPct: 4, shotSpeedPct: 4 }, '-4% Boost CD, +4% Shot Speed', 'Thruster-vented autoloader.');
+    add('h_ng_k', 'STRAFE BARRAGE', 'keystone', 'hybrid_ng', 210, 385, { strafeBarrage: 1 }, 'HYBRID KEYSTONE: +35% Fire Rate for 2 seconds after using Shift-Boost.', 'Strike fastest at peak velocity.', 'diamond');
+    link('n_n2', 'h_ng1'); link('n_n4', 'h_ng1'); link('g_n1', 'h_ng2'); link('g_n3', 'h_ng2');
+    link('h_ng1', 'h_ng_k'); link('h_ng2', 'h_ng_k');
+
+    return { nodes, edges };
+  }
+
+  const POE_TREE = buildPoETree();
+  const POE_NODE_MAP = Object.fromEntries(POE_TREE.nodes.map(n => [n.id, n]));
+  const POE_ADJ = {};
+  POE_TREE.nodes.forEach(n => { POE_ADJ[n.id] = []; });
+  POE_TREE.edges.forEach(([a, b]) => { POE_ADJ[a].push(b); POE_ADJ[b].push(a); });
+
+  const UPGRADE_SYSTEMS = [
+    { id: 'weapons',   name: 'Primary Weapons',   desc: '+6% fire rate & damage per Mk.' },
+    { id: 'thrusters', name: 'Thruster Array',    desc: '+6% thrust & -5% boost CD per Mk.' },
+    { id: 'shields',   name: 'Shield Core',       desc: '+10% shield capacity & regen per Mk.' },
+    { id: 'secondary', name: 'Secondary Systems', desc: '+10% turret/missile/skill power per Mk.' }
+  ];
+  const UPGRADE_COSTS = [0, 150, 300, 500, 800]; // Mk 1->2, 2->3, 3->4, 4->5
+
+  const RUN_PERKS = [
+    { id: 'ricochet',    name: 'Ricochet Rounds',   desc: 'Shots bounce off screen edges once instead of disappearing.' },
+    { id: 'vampiric',    name: 'Vampiric Shield',   desc: 'Destroying 12 asteroids restores 25 Shield.' },
+    { id: 'twinlink',    name: 'Twin-Link',         desc: '+1 extra projectile per volley.' },
+    { id: 'cryo',        name: 'Cryo Munitions',    desc: 'Hit asteroids slow down by 35% for 2 seconds.' },
+    { id: 'chainarc',    name: 'Chain Arc',         desc: 'Shots have a 25% chance to arc lightning to a nearby asteroid.' },
+    { id: 'afterburner', name: 'Afterburner Trail', desc: 'Thrusting or boosting leaves a damaging plasma trail.' }
+  ];
+
+  /* ==================== SAVE DATA & PROGRESSION ==================== */
+  function defaultSave() {
+    return {
+      pilotXp: 0,
+      pilotLevel: 1,
+      scrap: 0,
+      highScore: 0,
+      muted: false,
+      stats: { asteroids: 0, ufos: 0, highestWave: 0, highestCombo: 1 },
+      upgrades: { weapons: 1, thrusters: 1, shields: 1, secondary: 1 },
+      allocatedNodes: ['core'],
+      activeSkills: { q: 'emp', e: 'overdrive' },
+      selectedClass: 'small',
+      loadouts: {
+        small:  { chassis: 'needle',  wings: 'swept', thrusters: 'singleIon',       weapon: 'pulse',  color: 'cyan' },
+        medium: { chassis: 'diamond', cockpit: 'classic', wings: 'swept', thrusters: 'twinAfterburner', weapon: 'twin', shieldCore: 'standard', color: 'magenta' },
+        large:  { chassis: 'hex',     cockpit: 'visor',   wings: 'heavyDelta', thrusters: 'quadPlasma', weapon: 'spread', secondary: 'turret', shieldCore: 'hex', prow: 'ramming', color: 'amber' }
+      }
+    };
+  }
+
+  let save = loadSave();
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem('neonVectorAsteroids_v3');
+      if (!raw) return defaultSave();
+      const parsed = JSON.parse(raw);
+      const def = defaultSave();
+      const alloc = Array.isArray(parsed.allocatedNodes) && parsed.allocatedNodes.includes('core')
+        ? parsed.allocatedNodes.filter(id => POE_NODE_MAP[id])
+        : ['core'];
+      return {
+        ...def, ...parsed,
+        stats: { ...def.stats, ...(parsed.stats || {}) },
+        upgrades: { ...def.upgrades, ...(parsed.upgrades || {}) },
+        allocatedNodes: alloc,
+        activeSkills: { ...def.activeSkills, ...(parsed.activeSkills || {}) },
+        loadouts: {
+          small:  { ...def.loadouts.small,  ...(parsed.loadouts?.small || {}) },
+          medium: { ...def.loadouts.medium, ...(parsed.loadouts?.medium || {}) },
+          large:  { ...def.loadouts.large,  ...(parsed.loadouts?.large || {}) }
+        }
+      };
+    } catch { return defaultSave(); }
+  }
+
+  function persistSave() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
+  }
+
+  function xpForNextLevel(lv) { return Math.floor(250 * Math.pow(1.25, lv - 1)); }
+  function getSpentTalentPoints() { return Math.max(0, save.allocatedNodes.length - 1); }
+  function getAvailableTalentPoints() { return Math.max(0, save.pilotLevel - getSpentTalentPoints()); }
+
+  function computePoEBonuses() {
+    const b = {
+      fireRatePct: 0, shotSpeedPct: 0, critChance: 0, shrapnel: 0, ufoDmgPct: 0, overcharge: 0,
+      shieldCapPct: 0, shieldDelayPct: 0, phaseBonus: 0, magnetPct: 0, extraLives: 0, aegis: 0,
+      turnPct: 0, boostCdPct: 0, comboBonus: 0, scrapXpPct: 0, luckyPct: 0, momentum: 0,
+      siegeCapacitor: 0, phaseSiphon: 0, strafeBarrage: 0
+    };
+    for (const id of save.allocatedNodes) {
+      const node = POE_NODE_MAP[id];
+      if (!node || !node.stats) continue;
+      for (const [k, v] of Object.entries(node.stats)) b[k] = (b[k] || 0) + v;
+    }
+    return b;
+  }
+
+  function isNodeAllocated(id) { return save.allocatedNodes.includes(id); }
+  function isNodeAvailable(id) {
+    if (isNodeAllocated(id)) return false;
+    return POE_ADJ[id].some(nbr => isNodeAllocated(nbr));
+  }
+  function canRefundNode(id) {
+    if (id === 'core' || !isNodeAllocated(id)) return false;
+    const remaining = new Set(save.allocatedNodes.filter(x => x !== id));
+    const visited = new Set(['core']);
+    const queue = ['core'];
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      for (const nbr of POE_ADJ[cur]) {
+        if (remaining.has(nbr) && !visited.has(nbr)) {
+          visited.add(nbr);
+          queue.push(nbr);
+        }
+      }
+    }
+    return visited.size === remaining.size;
+  }
+
+  function awardPilotXp(amount) {
+    let leveledUp = false;
+    save.pilotXp += Math.floor(amount);
+    while (save.pilotXp >= xpForNextLevel(save.pilotLevel)) {
+      save.pilotXp -= xpForNextLevel(save.pilotLevel);
+      save.pilotLevel++;
+      leveledUp = true;
+    }
+    persistSave();
+    updateTopBar();
+    return leveledUp;
+  }
+
+  /* ==================== PROCEDURAL WEB AUDIO ==================== */
+  const SFX = {
+    ctx: null,
+    init() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    },
+    tone(freq, endFreq, dur, type = 'sawtooth', vol = 0.12) {
+      if (save.muted) return;
+      this.init();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    },
+    noise(dur = 0.25, vol = 0.18) {
+      if (save.muted) return;
+      this.init();
+      if (!this.ctx) return;
+      const len = Math.floor(this.ctx.sampleRate * dur);
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+      src.connect(gain);
+      gain.connect(this.ctx.destination);
+      src.start();
+    },
+    laser()   { this.tone(760, 180, 0.09, 'sawtooth', 0.08); },
+    rail()    { this.tone(1100, 120, 0.18, 'square', 0.12); },
+    explode() { this.noise(0.28, 0.16); this.tone(140, 35, 0.25, 'triangle', 0.14); },
+    pickup()  { this.tone(520, 980, 0.11, 'sine', 0.09); },
+    boost()   { this.tone(220, 620, 0.16, 'triangle', 0.1); },
+    emp()     { this.tone(420, 50, 0.45, 'sawtooth', 0.16); },
+    levelUp() { this.tone(440, 880, 0.15, 'sine', 0.12); setTimeout(() => this.tone(660, 1320, 0.22, 'sine', 0.12), 110); },
+    click()   { this.tone(640, 480, 0.04, 'sine', 0.06); }
+  };
+
+  /* ==================== MODULAR SHIP STATS & RENDERER ==================== */
+  function computeShipStats(sizeKey) {
+    const cls = SHIP_CLASSES[sizeKey];
+    const lo = save.loadouts[sizeKey];
+    const poe = computePoEBonuses();
+    let speed = cls.baseSpeed;
+    let accel = cls.baseAccel;
+    let turn = cls.baseTurn;
+    let shield = cls.baseShield;
+    let shieldRegen = sizeKey === 'small' ? 0 : (sizeKey === 'medium' ? 8 : 14);
+    let fireRate = lo.weapon === 'pulse' ? 6.5 : (lo.weapon === 'twin' ? 5.2 : (lo.weapon === 'spread' ? 4.2 : 2.3));
+    let damage = lo.weapon === 'railgun' ? 3.2 : (lo.weapon === 'pulse' ? 1.15 : 1.0);
+    let boostCd = 3.2;
+
+    if (lo.cockpit === 'visor') shield += 10;
+    if (lo.cockpit === 'holo') turn *= 1.08;
+    if (lo.wings === 'forward') turn *= 1.14;
+    if (lo.wings === 'heavyDelta') shield += 15;
+    if (lo.wings === 'twinBoom') speed *= 1.08;
+    if (lo.thrusters === 'twinAfterburner') accel *= 1.12;
+    if (lo.thrusters === 'quadPlasma') { speed *= 1.14; boostCd *= 0.88; }
+    if (lo.shieldCore === 'hex') shield += 35;
+    if (lo.shieldCore === 'overcharge') shieldRegen *= 1.45;
+    if (lo.prow === 'overdrive') fireRate *= 1.15;
+
+    // Mk. I-V Upgrades
+    const wMk = save.upgrades.weapons - 1;
+    const tMk = save.upgrades.thrusters - 1;
+    const sMk = save.upgrades.shields - 1;
+    fireRate *= (1 + wMk * 0.06);
+    damage   *= (1 + wMk * 0.06);
+    accel    *= (1 + tMk * 0.06);
+    boostCd  *= Math.pow(0.95, tMk);
+    shield   *= (1 + sMk * 0.10);
+    shieldRegen *= (1 + sMk * 0.10);
+
+    // PoE2 Passive Skill Tree Bonuses
+    fireRate    *= (1 + poe.fireRatePct / 100);
+    shield      *= (1 + poe.shieldCapPct / 100);
+    shieldRegen *= (1 + poe.shieldDelayPct / 100);
+    turn        *= (1 + poe.turnPct / 100);
+    boostCd     *= Math.max(0.35, 1 - poe.boostCdPct / 100);
+
+    return {
+      speed: Math.round(speed),
+      accel: Math.round(accel),
+      turn: +turn.toFixed(2),
+      shield: Math.round(shield),
+      shieldRegen: +shieldRegen.toFixed(1),
+      fireRate: +fireRate.toFixed(2),
+      damage: +damage.toFixed(2),
+      boostCd: Math.max(0.85, +boostCd.toFixed(2)),
+      lives: cls.baseLives + poe.extraLives,
+      radius: cls.radius
+    };
+  }
+
+  function drawModularShip(ctx, sizeKey, lo, opts = {}) {
+    const color = (NEON_COLORS[lo.color] || NEON_COLORS.cyan).hex;
+    const scale = opts.scale || 1;
+    const thrusting = opts.thrusting || false;
+    const shieldPct = opts.shieldPct ?? (sizeKey === 'small' ? 0 : 1);
+    const time = opts.time || performance.now() * 0.001;
+    const s = (sizeKey === 'small' ? 1.0 : (sizeKey === 'medium' ? 1.25 : 1.55)) * scale;
+
+    ctx.save();
+    ctx.scale(s, s);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // Shield Aura
+    if (shieldPct > 0) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.22 + 0.12 * Math.sin(time * 4);
+      ctx.lineWidth = lo.shieldCore === 'hex' ? 2.2 : 1.5;
+      ctx.beginPath();
+      const sr = 24;
+      if (lo.shieldCore === 'hex') {
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3 + time * 0.4;
+          const px = Math.cos(a) * sr, py = Math.sin(a) * sr;
+          i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      } else {
+        ctx.arc(0, 0, sr, 0, Math.PI * 2);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Thruster Nozzles & Exhaust
+    const nozzles = lo.thrusters === 'quadPlasma' ? [-9, -3.5, 3.5, 9] : (lo.thrusters === 'twinAfterburner' ? [-6, 6] : [0]);
+    for (const ny of nozzles) {
+      ctx.strokeStyle = '#8ea4c8';
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(-16, ny - 2, 4, 4);
+      if (thrusting) {
+        const fl = 9 + Math.random() * 10;
+        ctx.beginPath();
+        ctx.moveTo(-16, ny - 2.2);
+        ctx.lineTo(-16 - fl, ny);
+        ctx.lineTo(-16, ny + 2.2);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 10;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    // Wings
+    ctx.strokeStyle = color;
+    ctx.fillStyle = 'rgba(8, 16, 36, 0.85)';
+    ctx.lineWidth = 1.8;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    if (lo.wings === 'forward') {
+      ctx.moveTo(4, -6); ctx.lineTo(12, -18); ctx.lineTo(-6, -15); ctx.lineTo(-12, -6);
+      ctx.moveTo(4, 6);  ctx.lineTo(12, 18);  ctx.lineTo(-6, 15);  ctx.lineTo(-12, 6);
+    } else if (lo.wings === 'heavyDelta') {
+      ctx.moveTo(6, -6); ctx.lineTo(-12, -19); ctx.lineTo(-15, -6);
+      ctx.moveTo(6, 6);  ctx.lineTo(-12, 19);  ctx.lineTo(-15, 6);
+    } else if (lo.wings === 'twinBoom') {
+      ctx.moveTo(8, -11); ctx.lineTo(-14, -15); ctx.lineTo(-14, -9); ctx.lineTo(6, -7);
+      ctx.moveTo(8, 11);  ctx.lineTo(-14, 15);  ctx.lineTo(-14, 9);  ctx.lineTo(6, 7);
+    } else {
+      ctx.moveTo(2, -6); ctx.lineTo(-13, -17); ctx.lineTo(-11, -6);
+      ctx.moveTo(2, 6);  ctx.lineTo(-13, 17);  ctx.lineTo(-11, 6);
+    }
+    ctx.fill();
+    ctx.stroke();
+
+    // Primary Weapon Barrels
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    if (lo.weapon === 'twin') {
+      ctx.beginPath();
+      ctx.moveTo(6, -9); ctx.lineTo(17, -9);
+      ctx.moveTo(6, 9);  ctx.lineTo(17, 9);
+      ctx.stroke();
+    } else if (lo.weapon === 'spread') {
+      ctx.beginPath();
+      ctx.moveTo(8, -6); ctx.lineTo(16, -9);
+      ctx.moveTo(12, 0); ctx.lineTo(20, 0);
+      ctx.moveTo(8, 6);  ctx.lineTo(16, 9);
+      ctx.stroke();
+    } else if (lo.weapon === 'railgun') {
+      ctx.beginPath();
+      ctx.moveTo(10, -2.5); ctx.lineTo(24, -2.5);
+      ctx.moveTo(10, 2.5);  ctx.lineTo(24, 2.5);
+      ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(20, 0); ctx.stroke();
+    }
+
+    // Chassis / Hull
+    ctx.strokeStyle = color;
+    ctx.fillStyle = 'rgba(10, 18, 40, 0.92)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (lo.chassis === 'needle') {
+      ctx.moveTo(18, 0); ctx.lineTo(-12, -8); ctx.lineTo(-15, 0); ctx.lineTo(-12, 8);
+    } else if (lo.chassis === 'delta') {
+      ctx.moveTo(16, 0); ctx.lineTo(-13, -11); ctx.lineTo(-10, 0); ctx.lineTo(-13, 11);
+    } else if (lo.chassis === 'stealth') {
+      ctx.moveTo(18, 0); ctx.lineTo(2, -10); ctx.lineTo(-14, -8); ctx.lineTo(-10, 0); ctx.lineTo(-14, 8); ctx.lineTo(2, 10);
+    } else if (lo.chassis === 'hex') {
+      ctx.moveTo(17, -4); ctx.lineTo(17, 4); ctx.lineTo(4, 12); ctx.lineTo(-13, 10); ctx.lineTo(-15, 0); ctx.lineTo(-13, -10); ctx.lineTo(4, -12);
+    } else if (lo.chassis === 'cruiser') {
+      ctx.moveTo(19, -3); ctx.lineTo(19, 3); ctx.lineTo(8, 10); ctx.lineTo(-14, 11); ctx.lineTo(-15, -11); ctx.lineTo(8, -10);
+    } else {
+      ctx.moveTo(17, 0); ctx.lineTo(0, -10); ctx.lineTo(-14, -6); ctx.lineTo(-14, 6); ctx.lineTo(0, 10);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Nose / Utility Prow (Large)
+    if (sizeKey === 'large' && lo.prow) {
+      ctx.strokeStyle = '#ffb800';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      if (lo.prow === 'ramming') {
+        ctx.moveTo(16, -7); ctx.lineTo(25, 0); ctx.lineTo(16, 7);
+      } else if (lo.prow === 'magnet') {
+        ctx.moveTo(16, -7); ctx.lineTo(23, -7); ctx.moveTo(16, 7); ctx.lineTo(23, 7);
+      } else {
+        ctx.arc(17, 0, 4, -Math.PI / 2, Math.PI / 2);
+      }
+      ctx.stroke();
+    }
+
+    // Cockpit (Medium/Large)
+    if (sizeKey !== 'small' && lo.cockpit) {
+      ctx.fillStyle = lo.cockpit === 'holo' ? 'rgba(0,243,255,0.45)' : 'rgba(255,255,255,0.28)';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      if (lo.cockpit === 'visor') {
+        ctx.rect(1, -4, 7, 8);
+      } else if (lo.cockpit === 'holo') {
+        ctx.arc(4, 0, 4.5, 0, Math.PI * 2);
+      } else {
+        ctx.ellipse(4, 0, 6, 3.2, 0, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Secondary Mount (Large)
+    if (sizeKey === 'large' && lo.secondary && lo.secondary !== 'none') {
+      ctx.strokeStyle = '#ff2a85';
+      ctx.lineWidth = 1.6;
+      if (lo.secondary === 'turret') {
+        ctx.beginPath(); ctx.arc(-4, 0, 3.5, 0, Math.PI * 2); ctx.stroke();
+        const ta = opts.turretAngle || 0;
+        ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(-4 + Math.cos(ta) * 10, Math.sin(ta) * 10); ctx.stroke();
+      } else if (lo.secondary === 'missiles') {
+        ctx.strokeRect(-8, -13, 6, 4);
+        ctx.strokeRect(-8, 9, 6, 4);
+      } else if (lo.secondary === 'sideCannons') {
+        ctx.beginPath();
+        ctx.moveTo(0, -13); ctx.lineTo(10, -13);
+        ctx.moveTo(0, 13);  ctx.lineTo(10, 13);
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  /* ==================== UI NAVIGATION & RENDERING ==================== */
+  const screens = {
+    menu: document.getElementById('screenMenu'),
+    hangar: document.getElementById('screenHangar'),
+    progression: document.getElementById('screenProgression'),
+    talents: document.getElementById('screenTalents'),
+    draft: document.getElementById('screenDraft'),
+    pause: document.getElementById('screenPause'),
+    gameover: document.getElementById('screenGameOver')
+  };
+
+  let currentScreen = 'menu';
+
+  function showScreen(name) {
+    SFX.click();
+    currentScreen = name;
+    Object.entries(screens).forEach(([k, el]) => el.classList.toggle('hidden', k !== name));
+    const inGame = (name === 'playing');
+    document.getElementById('topBar').classList.toggle('hidden', inGame);
+    document.getElementById('hud').classList.toggle('hidden', !inGame);
+    document.getElementById('touchControls').classList.toggle('active', inGame);
+
+    if (name === 'hangar') renderHangarUI();
+    if (name === 'progression') {
+      renderProgressionUI();
+      renderSkillsUI();
+    }
+    if (name === 'talents') renderTalentsUI();
+    updateTopBar();
+  }
+
+  function updateTopBar() {
+    const req = xpForNextLevel(save.pilotLevel);
+    document.getElementById('topLevel').textContent = `LV. ${save.pilotLevel}`;
+    document.getElementById('topXpText').textContent = `${save.pilotXp} / ${req}`;
+    document.getElementById('topXpFill').style.width = `${Math.min(100, (save.pilotXp / req) * 100)}%`;
+    const pts = getAvailableTalentPoints();
+    document.getElementById('topTalentChip').textContent = `TALENTS: ${pts} PT${pts === 1 ? '' : 'S'}`;
+    document.getElementById('menuTalentBadge').textContent = `${pts} PT${pts === 1 ? '' : 'S'}`;
+    document.getElementById('topScrapChip').textContent = `SCRAP: ${save.scrap}`;
+    document.getElementById('topHighChip').textContent = `BEST: ${save.highScore}`;
+    const muteIcon = save.muted ? '🔇' : '🔊';
+    document.getElementById('topMuteBtn').textContent = muteIcon;
+    document.getElementById('hudMuteBtn').textContent = muteIcon;
+    document.getElementById('topMuteBtn').classList.toggle('muted', save.muted);
+    document.getElementById('hudMuteBtn').classList.toggle('muted', save.muted);
+  }
+
+  function renderHangarUI() {
+    const size = save.selectedClass;
+    const cls = SHIP_CLASSES[size];
+    const lo = save.loadouts[size];
+
+    document.querySelectorAll('#sizeTabs .size-tab').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.size === size);
+    });
+    document.getElementById('previewClassTag').textContent = `${cls.tier.toUpperCase()} • ${cls.name.toUpperCase()}`;
+    document.getElementById('previewReqTag').textContent = `PLAYTEST UNLOCKED • Future Req: Lv. ${cls.futureLv}`;
+
+    // Color swatches
+    const swWrap = document.getElementById('colorSwatches');
+    swWrap.innerHTML = '';
+    Object.entries(NEON_COLORS).forEach(([k, c]) => {
+      const b = document.createElement('button');
+      b.className = 'color-swatch' + (lo.color === k ? ' active' : '');
+      b.style.backgroundColor = c.hex;
+      b.style.color = c.hex;
+      b.title = c.name;
+      b.onclick = () => { lo.color = k; persistSave(); renderHangarUI(); SFX.click(); };
+      swWrap.appendChild(b);
+    });
+
+    // Modular Slots
+    const slotWrap = document.getElementById('modularSlots');
+    slotWrap.innerHTML = '';
+    const slotLabels = {
+      chassis: 'Chassis / Hull', cockpit: 'Cockpit', wings: 'Wings / Stabilizers',
+      thrusters: 'Thrusters', weapon: 'Primary Weapon', secondary: 'Secondary Mount',
+      shieldCore: 'Shield Core', prow: 'Nose / Utility Prow'
+    };
+    cls.slots.forEach(slotKey => {
+      const opts = slotKey === 'chassis' ? cls.chassisOpts : PART_OPTIONS[slotKey];
+      const box = document.createElement('div');
+      box.className = 'slot-box';
+      const lbl = document.createElement('label');
+      lbl.className = 'slot-label';
+      lbl.textContent = slotLabels[slotKey];
+      const sel = document.createElement('select');
+      sel.className = 'slot-select';
+      opts.forEach(o => {
+        const op = document.createElement('option');
+        op.value = o.id;
+        op.textContent = o.name;
+        if (lo[slotKey] === o.id) op.selected = true;
+        sel.appendChild(op);
+      });
+      sel.onchange = () => { lo[slotKey] = sel.value; persistSave(); renderHangarUI(); SFX.click(); };
+      box.appendChild(lbl);
+      box.appendChild(sel);
+      slotWrap.appendChild(box);
+    });
+
+    // Live Stat Bars
+    const st = computeShipStats(size);
+    const bars = [
+      { label: 'SPEED',     val: st.speed,    pct: Math.min(100, (st.speed / 480) * 100),    color: '#00f3ff' },
+      { label: 'AGILITY',   val: st.turn,     pct: Math.min(100, (st.turn / 7.5) * 100),     color: '#39ff14' },
+      { label: 'FIREPOWER', val: (st.fireRate * st.damage).toFixed(1), pct: Math.min(100, ((st.fireRate * st.damage) / 14) * 100), color: '#ff2a85' },
+      { label: 'SHIELD',    val: st.shield,   pct: Math.min(100, (st.shield / 220) * 100),   color: '#62fbff' },
+      { label: 'BOOST CD',  val: st.boostCd + 's', pct: Math.min(100, ((4.0 - st.boostCd) / 3.1) * 100), color: '#ffb800' }
+    ];
+    document.getElementById('hangarStats').innerHTML = bars.map(b => `
+      <div class="stat-row">
+        <span>${b.label}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${b.pct}%; background:${b.color};"></div></div>
+        <span class="stat-row-val">${b.val}</span>
+      </div>
+    `).join('');
+  }
+
+  function renderProgressionUI() {
+    const milestones = [
+      { lv: 1,  title: 'Small — Interceptor', sub: '4 Modular Slots • Agile Fighter' },
+      { lv: 2,  title: 'EMP Shockwave',       sub: 'Active Skill (Q/E)' },
+      { lv: 4,  title: 'Weapon Overdrive',    sub: 'Active Skill (Q/E)' },
+      { lv: 5,  title: 'Medium — Vanguard',   sub: '6 Modular Slots • Shield Core' },
+      { lv: 7,  title: 'Chrono Field',        sub: 'Active Skill (Q/E)' },
+      { lv: 10, title: 'Escort Drone',        sub: 'Active Skill (Q/E)' },
+      { lv: 12, title: 'Large — Dreadnought', sub: '8 Modular Slots • 2 Active Skills' },
+      { lv: 14, title: 'Warp Blink',          sub: 'Active Skill (Q/E)' }
+    ];
+    document.getElementById('roadmapGrid').innerHTML = milestones.map(m => {
+      const reached = save.pilotLevel >= m.lv;
+      return `
+        <div class="road-card ${reached ? 'reached' : ''}">
+          <div class="road-top">
+            <span>${m.title}</span>
+            <span class="tag-pill playtest">${reached ? 'LV. REACHED' : 'OPEN • Future Lv. ' + m.lv}</span>
+          </div>
+          <div style="font-size:0.84rem; color:var(--text-muted);">${m.sub}</div>
+        </div>
+      `;
+    }).join('');
+
+    const upWrap = document.getElementById('upgradeGrid');
+    upWrap.innerHTML = '';
+    UPGRADE_SYSTEMS.forEach(u => {
+      const mk = save.upgrades[u.id] || 1;
+      const maxed = mk >= 5;
+      const cost = maxed ? 0 : UPGRADE_COSTS[mk];
+      const card = document.createElement('div');
+      card.className = 'upgrade-card';
+      card.innerHTML = `
+        <div>
+          <div class="road-top"><span>${u.name}</span><span style="color:var(--neon-amber);">MK. ${mk} / 5</span></div>
+          <div class="mk-pips">${[1,2,3,4,5].map(i => `<div class="mk-pip ${i <= mk ? 'filled' : ''}"></div>`).join('')}</div>
+          <div style="font-size:0.84rem; color:var(--text-muted);">${u.desc}</div>
+        </div>
+        <button class="upgrade-btn" ${maxed || save.scrap < cost ? 'disabled' : ''}>
+          ${maxed ? 'MAXED (MK. V)' : `UPGRADE TO MK. ${mk + 1} (${cost} SCRAP)`}
+        </button>
+      `;
+      card.querySelector('button').onclick = () => {
+        if (mk < 5 && save.scrap >= cost) {
+          save.scrap -= cost;
+          save.upgrades[u.id] = mk + 1;
+          persistSave();
+          SFX.levelUp();
+          renderProgressionUI();
+          updateTopBar();
+        }
+      };
+      upWrap.appendChild(card);
+    });
+
+    document.getElementById('combatStatsGrid').innerHTML = `
+      <div class="stat-box"><div class="sub-label">ASTEROIDS</div><div class="stat-val">${save.stats.asteroids}</div></div>
+      <div class="stat-box"><div class="sub-label">UFOS DESTROYED</div><div class="stat-val">${save.stats.ufos}</div></div>
+      <div class="stat-box"><div class="sub-label">HIGHEST WAVE</div><div class="stat-val">${save.stats.highestWave}</div></div>
+      <div class="stat-box"><div class="sub-label">HIGHEST COMBO</div><div class="stat-val">${save.stats.highestCombo}x</div></div>
+    `;
+  }
+
+  function renderSkillsUI() {
+    const wrap = document.getElementById('skillsGrid');
+    wrap.innerHTML = '';
+    Object.values(ACTIVE_SKILLS).forEach(sk => {
+      const isQ = save.activeSkills.q === sk.id;
+      const isE = save.activeSkills.e === sk.id;
+      const card = document.createElement('div');
+      card.className = 'skill-card' + (isQ ? ' equipped-q' : '') + (isE ? ' equipped-e' : '');
+      card.innerHTML = `
+        <div>
+          <div class="road-top" style="margin-bottom:6px;">
+            <span style="color:${sk.color};">${sk.name}</span>
+            <span class="tag-pill playtest">Future Lv. ${sk.futureLv} &bull; ${sk.cd}s CD</span>
+          </div>
+          <div style="font-size:0.88rem; color:var(--text-muted); line-height:1.3;">${sk.desc}</div>
+        </div>
+        <div class="skill-actions">
+          <button class="slot-assign-btn ${isQ ? 'active-q' : ''}" data-slot="q">${isQ ? 'EQUIPPED: Q' : 'ASSIGN SLOT Q'}</button>
+          <button class="slot-assign-btn ${isE ? 'active-e' : ''}" data-slot="e">${isE ? 'EQUIPPED: E' : 'ASSIGN SLOT E'}</button>
+        </div>
+      `;
+      card.querySelectorAll('button').forEach(btn => {
+        btn.onclick = () => {
+          const slot = btn.dataset.slot;
+          const other = slot === 'q' ? 'e' : 'q';
+          if (save.activeSkills[other] === sk.id) save.activeSkills[other] = save.activeSkills[slot];
+          save.activeSkills[slot] = sk.id;
+          persistSave();
+          SFX.click();
+          renderSkillsUI();
+        };
+      });
+      wrap.appendChild(card);
+    });
+  }
+
+  function renderTalentsUI() {
+    const avail = getAvailableTalentPoints();
+    document.getElementById('talentPointsSummary').textContent =
+      `AVAILABLE POINTS: ${avail} (ALLOCATED: ${getSpentTalentPoints()} / ${save.pilotLevel})`;
+  }
+
+  /* ==================== POE2 INTERACTIVE CANVAS TREE CONTROLLER ==================== */
+  const poeCanvas = document.getElementById('poeCanvas');
+  const pctx = poeCanvas.getContext('2d');
+  const poeTooltip = document.getElementById('poeTooltip');
+  const poeCam = { x: 0, y: 0, zoom: 0.72, dragging: false, lastX: 0, lastY: 0, moved: false };
+  let poeHoveredId = null;
+  let poeRefundMode = false;
+  let poeSearchQuery = '';
+  let poeParticles = [];
+
+  function poeScreenToWorld(sx, sy) {
+    const r = poeCanvas.getBoundingClientRect();
+    return {
+      x: (sx - r.width / 2) / poeCam.zoom + poeCam.x,
+      y: (sy - r.height / 2) / poeCam.zoom + poeCam.y
+    };
+  }
+
+  function findPoENodeAt(wx, wy) {
+    for (const n of POE_TREE.nodes) {
+      const rad = n.tier === 'keystone' || n.tier === 'core' ? 28 : (n.tier === 'notable' ? 21 : 15);
+      if (Math.hypot(wx - n.x, wy - n.y) <= rad + 5) return n;
+    }
+    return null;
+  }
+
+  function spawnPoEBurst(x, y, color) {
+    for (let i = 0; i < 18; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 45 + Math.random() * 110;
+      poeParticles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.45 + Math.random() * 0.25, color });
+    }
+  }
+
+  function handlePoENodeAction(node, isRefund) {
+    if (!node) return;
+    if (isRefund) {
+      if (canRefundNode(node.id)) {
+        save.allocatedNodes = save.allocatedNodes.filter(id => id !== node.id);
+        persistSave();
+        SFX.click();
+        spawnPoEBurst(node.x, node.y, '#ff3355');
+        renderTalentsUI();
+        updateTopBar();
+      }
+    } else {
+      if (isNodeAvailable(node.id) && getAvailableTalentPoints() > 0) {
+        save.allocatedNodes.push(node.id);
+        persistSave();
+        SFX.levelUp();
+        spawnPoEBurst(node.x, node.y, SECTOR_COLORS[node.sector]);
+        renderTalentsUI();
+        updateTopBar();
+      }
+    }
+  }
+
+  function updatePoETooltip(node, clientX, clientY) {
+    if (!node) { poeTooltip.style.display = 'none'; return; }
+    const alloc = isNodeAllocated(node.id);
+    const avail = isNodeAvailable(node.id);
+    const col = SECTOR_COLORS[node.sector];
+    const tierLabel = node.tier === 'core' ? 'ORIGIN CORE' : (node.tier === 'keystone' ? 'KEYSTONE' : (node.tier === 'notable' ? 'NOTABLE' : 'SMALL PASSIVE'));
+    let statusText = 'UNREACHABLE (CONNECT ADJACENT NODE)';
+    let statusColor = '#8ea4c8';
+    if (node.id === 'core') { statusText = 'ALWAYS ALLOCATED'; statusColor = '#00f3ff'; }
+    else if (alloc) { statusText = canRefundNode(node.id) ? 'ALLOCATED (RIGHT-CLICK TO REFUND)' : 'ALLOCATED (REQUIRED FOR PATH)'; statusColor = '#39ff14'; }
+    else if (avail && getAvailableTalentPoints() > 0) { statusText = 'AVAILABLE — CLICK TO ALLOCATE (1 PT)'; statusColor = '#ffb800'; }
+    else if (avail) { statusText = 'AVAILABLE — NO TALENT POINTS'; statusColor = '#ff3355'; }
+
+    poeTooltip.style.borderColor = col;
+    poeTooltip.innerHTML = `
+      <div class="poe-tt-tier" style="color:${col};">${tierLabel}</div>
+      <div class="poe-tt-name">${node.name}</div>
+      <div class="poe-tt-stats">${node.desc}</div>
+      <div class="poe-tt-flavor">"${node.flavor}"</div>
+      <div class="poe-tt-status" style="color:${statusColor};">${statusText}</div>
+    `;
+    poeTooltip.style.display = 'block';
+    const tx = Math.min(window.innerWidth - 285, clientX + 16);
+    const ty = Math.min(window.innerHeight - 180, clientY + 16);
+    poeTooltip.style.left = `${Math.max(10, tx)}px`;
+    poeTooltip.style.top = `${Math.max(10, ty)}px`;
+  }
+
+  poeCanvas.addEventListener('mousedown', e => {
+    if (e.button === 2) return;
+    poeCam.dragging = true;
+    poeCam.moved = false;
+    poeCam.lastX = e.clientX;
+    poeCam.lastY = e.clientY;
+  });
+
+  window.addEventListener('mousemove', e => {
+    if (currentScreen !== 'talents') return;
+    if (poeCam.dragging) {
+      const dx = e.clientX - poeCam.lastX;
+      const dy = e.clientY - poeCam.lastY;
+      if (Math.hypot(dx, dy) > 3) poeCam.moved = true;
+      poeCam.x -= dx / poeCam.zoom;
+      poeCam.y -= dy / poeCam.zoom;
+      poeCam.lastX = e.clientX;
+      poeCam.lastY = e.clientY;
+    }
+    const r = poeCanvas.getBoundingClientRect();
+    const w = poeScreenToWorld(e.clientX - r.left, e.clientY - r.top);
+    const node = findPoENodeAt(w.x, w.y);
+    poeHoveredId = node ? node.id : null;
+    updatePoETooltip(node, e.clientX, e.clientY);
+  });
+
+  window.addEventListener('mouseup', e => {
+    if (!poeCam.dragging) return;
+    poeCam.dragging = false;
+    if (!poeCam.moved && currentScreen === 'talents') {
+      const r = poeCanvas.getBoundingClientRect();
+      const w = poeScreenToWorld(e.clientX - r.left, e.clientY - r.top);
+      handlePoENodeAction(findPoENodeAt(w.x, w.y), poeRefundMode);
+    }
+  });
+
+  poeCanvas.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    const r = poeCanvas.getBoundingClientRect();
+    const w = poeScreenToWorld(e.clientX - r.left, e.clientY - r.top);
+    handlePoENodeAction(findPoENodeAt(w.x, w.y), true);
+  });
+
+  poeCanvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    poeCam.zoom = Math.max(0.38, Math.min(1.8, poeCam.zoom * factor));
+  }, { passive: false });
+
+  poeCanvas.addEventListener('mouseleave', () => { poeHoveredId = null; poeTooltip.style.display = 'none'; });
+
+  // Touch pan & tap for PoE2 tree
+  poeCanvas.addEventListener('touchstart', e => {
+    if (e.touches.length === 1) {
+      poeCam.dragging = true;
+      poeCam.moved = false;
+      poeCam.lastX = e.touches[0].clientX;
+      poeCam.lastY = e.touches[0].clientY;
+    }
+  }, { passive: true });
+  poeCanvas.addEventListener('touchmove', e => {
+    if (poeCam.dragging && e.touches.length === 1) {
+      const dx = e.touches[0].clientX - poeCam.lastX;
+      const dy = e.touches[0].clientY - poeCam.lastY;
+      if (Math.hypot(dx, dy) > 4) poeCam.moved = true;
+      poeCam.x -= dx / poeCam.zoom;
+      poeCam.y -= dy / poeCam.zoom;
+      poeCam.lastX = e.touches[0].clientX;
+      poeCam.lastY = e.touches[0].clientY;
+    }
+  }, { passive: true });
+  poeCanvas.addEventListener('touchend', e => {
+    poeCam.dragging = false;
+    if (!poeCam.moved && e.changedTouches.length === 1) {
+      const t = e.changedTouches[0];
+      const r = poeCanvas.getBoundingClientRect();
+      const w = poeScreenToWorld(t.clientX - r.left, t.clientY - r.top);
+      handlePoENodeAction(findPoENodeAt(w.x, w.y), poeRefundMode);
+    }
+  });
+
+  function renderPoETree(time, dt) {
+    if (currentScreen !== 'talents') return;
+    const rect = poeCanvas.getBoundingClientRect();
+    if (rect.width === 0) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (poeCanvas.width !== Math.floor(rect.width * dpr) || poeCanvas.height !== Math.floor(rect.height * dpr)) {
+      poeCanvas.width = Math.floor(rect.width * dpr);
+      poeCanvas.height = Math.floor(rect.height * dpr);
+    }
+    pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    pctx.clearRect(0, 0, rect.width, rect.height);
+
+    pctx.save();
+    pctx.translate(rect.width / 2, rect.height / 2);
+    pctx.scale(poeCam.zoom, poeCam.zoom);
+    pctx.translate(-poeCam.x, -poeCam.y);
+
+    // Decorative Astronomical Rings & Sector Dividers
+    pctx.strokeStyle = 'rgba(0, 243, 255, 0.08)';
+    pctx.lineWidth = 1.2;
+    [95, 165, 240, 325, 385, 445].forEach(rad => {
+      pctx.beginPath(); pctx.arc(0, 0, rad, 0, Math.PI * 2); pctx.stroke();
+    });
+    [-30, 90, 210].forEach(deg => {
+      const p = polar(deg, 500);
+      pctx.beginPath(); pctx.moveTo(0, 0); pctx.lineTo(p.x, p.y); pctx.stroke();
+    });
+
+    // Sector Labels
+    pctx.font = '900 18px Orbitron, monospace';
+    pctx.textAlign = 'center';
+    const labels = [
+      { txt: 'GUNNERY', deg: -90, r: 500, col: 'rgba(255, 59, 107, 0.45)' },
+      { txt: 'ENGINEERING', deg: 30, r: 500, col: 'rgba(0, 229, 255, 0.45)' },
+      { txt: 'NAVIGATION', deg: 150, r: 500, col: 'rgba(57, 255, 20, 0.45)' }
+    ];
+    labels.forEach(l => {
+      const p = polar(l.deg, l.r);
+      pctx.fillStyle = l.col;
+      pctx.fillText(l.txt, p.x, p.y);
+    });
+
+    // Edges
+    for (const [aId, bId] of POE_TREE.edges) {
+      const a = POE_NODE_MAP[aId], b = POE_NODE_MAP[bId];
+      const aAlloc = isNodeAllocated(aId), bAlloc = isNodeAllocated(bId);
+      const both = aAlloc && bAlloc;
+      const either = aAlloc || bAlloc;
+      pctx.strokeStyle = both ? SECTOR_COLORS[b.sector] : (either ? 'rgba(255, 255, 255, 0.32)' : 'rgba(142, 164, 200, 0.14)');
+      pctx.lineWidth = both ? 3.2 : (either ? 1.8 : 1.2);
+      if (both) { pctx.shadowColor = SECTOR_COLORS[b.sector]; pctx.shadowBlur = 10; }
+      pctx.beginPath(); pctx.moveTo(a.x, a.y); pctx.lineTo(b.x, b.y); pctx.stroke();
+      pctx.shadowBlur = 0;
+
+      // Animated energy pulse along lit edges
+      if (both) {
+        const prog = (time * 0.65) % 1;
+        const px = a.x + (b.x - a.x) * prog;
+        const py = a.y + (b.y - a.y) * prog;
+        pctx.fillStyle = '#ffffff';
+        pctx.beginPath(); pctx.arc(px, py, 2.6, 0, Math.PI * 2); pctx.fill();
+      }
+    }
+
+    // Nodes
+    const q = poeSearchQuery.trim().toLowerCase();
+    for (const n of POE_TREE.nodes) {
+      const alloc = isNodeAllocated(n.id);
+      const avail = isNodeAvailable(n.id);
+      const hovered = poeHoveredId === n.id;
+      const matched = q.length > 0 && (n.name.toLowerCase().includes(q) || n.desc.toLowerCase().includes(q));
+      const col = SECTOR_COLORS[n.sector];
+      const rad = n.tier === 'keystone' || n.tier === 'core' ? 24 : (n.tier === 'notable' ? 18 : 12);
+
+      // Search Highlight Ring
+      if (matched) {
+        pctx.strokeStyle = '#ffb800';
+        pctx.lineWidth = 3;
+        pctx.beginPath(); pctx.arc(n.x, n.y, rad + 8 + Math.sin(time * 7) * 3, 0, Math.PI * 2); pctx.stroke();
+      }
+
+      // Available Pulse Ring
+      if (avail && getAvailableTalentPoints() > 0) {
+        pctx.strokeStyle = col;
+        pctx.globalAlpha = 0.35 + 0.3 * Math.sin(time * 4.5);
+        pctx.lineWidth = 2;
+        pctx.beginPath(); pctx.arc(n.x, n.y, rad + 5, 0, Math.PI * 2); pctx.stroke();
+        pctx.globalAlpha = 1;
+      }
+
+      pctx.save();
+      pctx.translate(n.x, n.y);
+      pctx.fillStyle = alloc ? 'rgba(18, 28, 56, 0.96)' : 'rgba(7, 11, 24, 0.92)';
+      pctx.strokeStyle = alloc ? col : (avail ? 'rgba(255, 255, 255, 0.65)' : 'rgba(142, 164, 200, 0.28)');
+      pctx.lineWidth = hovered ? 3.2 : (alloc ? 2.6 : 1.5);
+      if (alloc || hovered) { pctx.shadowColor = col; pctx.shadowBlur = alloc ? 16 : 10; }
+
+      pctx.beginPath();
+      if (n.tier === 'keystone' || n.tier === 'core') {
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4 + Math.PI / 8;
+          const px = Math.cos(a) * rad, py = Math.sin(a) * rad;
+          i === 0 ? pctx.moveTo(px, py) : pctx.lineTo(px, py);
+        }
+        pctx.closePath();
+      } else if (n.tier === 'notable') {
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3;
+          const px = Math.cos(a) * rad, py = Math.sin(a) * rad;
+          i === 0 ? pctx.moveTo(px, py) : pctx.lineTo(px, py);
+        }
+        pctx.closePath();
+      } else {
+        pctx.arc(0, 0, rad, 0, Math.PI * 2);
+      }
+      pctx.fill();
+      pctx.stroke();
+      pctx.shadowBlur = 0;
+
+      // Inner Core Glow / Symbol
+      pctx.fillStyle = alloc ? col : (avail ? 'rgba(255,255,255,0.45)' : 'rgba(142,164,200,0.2)');
+      pctx.beginPath();
+      pctx.arc(0, 0, n.tier === 'small' ? 3.5 : 6, 0, Math.PI * 2);
+      pctx.fill();
+      pctx.restore();
+    }
+
+    // Burst Particles
+    poeParticles = poeParticles.filter(p => {
+      p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+      pctx.fillStyle = p.color;
+      pctx.globalAlpha = Math.max(0, p.life * 2);
+      pctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+      return p.life > 0;
+    });
+    pctx.globalAlpha = 1;
+    pctx.restore();
+  }
+
+  /* ==================== HANGAR PREVIEW CANVAS ==================== */
+  const hangarCanvas = document.getElementById('hangarCanvas');
+  const hctx = hangarCanvas.getContext('2d');
+  let hangarAngle = -Math.PI / 2;
+  let hangarHover = false;
+
+  hangarCanvas.addEventListener('mouseenter', () => { hangarHover = true; });
+  hangarCanvas.addEventListener('mouseleave', () => { hangarHover = false; });
+  hangarCanvas.addEventListener('mousemove', e => {
+    const r = hangarCanvas.getBoundingClientRect();
+    hangarAngle = Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2);
+  });
+
+  function renderHangarPreview(time) {
+    if (currentScreen !== 'hangar') return;
+    const rect = hangarCanvas.getBoundingClientRect();
+    if (rect.width === 0) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (hangarCanvas.width !== Math.floor(rect.width * dpr) || hangarCanvas.height !== Math.floor(rect.height * dpr)) {
+      hangarCanvas.width = Math.floor(rect.width * dpr);
+      hangarCanvas.height = Math.floor(rect.height * dpr);
+    }
+    hctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    hctx.clearRect(0, 0, rect.width, rect.height);
+
+    // Grid
+    hctx.strokeStyle = 'rgba(0, 243, 255, 0.08)';
+    hctx.lineWidth = 1;
+    for (let x = 0; x < rect.width; x += 28) { hctx.beginPath(); hctx.moveTo(x, 0); hctx.lineTo(x, rect.height); hctx.stroke(); }
+    for (let y = 0; y < rect.height; y += 28) { hctx.beginPath(); hctx.moveTo(0, y); hctx.lineTo(rect.width, y); hctx.stroke(); }
+
+    if (!hangarHover) hangarAngle += 0.008;
+    hctx.save();
+    hctx.translate(rect.width / 2, rect.height / 2);
+    hctx.rotate(hangarAngle);
+    drawModularShip(hctx, save.selectedClass, save.loadouts[save.selectedClass], {
+      scale: 2.3, thrusting: true, time, turretAngle: Math.sin(time * 2) * 0.8
+    });
+    hctx.restore();
+  }
+
+  /* ==================== MAIN GAME ENGINE ==================== */
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  let W = window.innerWidth, H = window.innerHeight;
+
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // Parallax Stars & Ambient Asteroids
+  const stars = Array.from({ length: 110 }, () => ({
+    x: Math.random() * 2000, y: Math.random() * 1200,
+    z: 0.3 + Math.random() * 0.9, r: 0.7 + Math.random() * 1.4
+  }));
+
+  function createAsteroid(x, y, size = 3) {
+    const r = size === 3 ? 42 : (size === 2 ? 24 : 13);
+    const verts = [];
+    const count = 9 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2;
+      verts.push({ a, d: r * (0.76 + Math.random() * 0.38) });
+    }
+    const spd = (size === 3 ? 52 : (size === 2 ? 85 : 125)) * (0.8 + Math.random() * 0.4);
+    const ang = Math.random() * Math.PI * 2;
+    return {
+      x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+      r, size, hp: size === 3 ? 3 : (size === 2 ? 2 : 1),
+      angle: Math.random() * Math.PI * 2, spin: (Math.random() - 0.5) * 1.8,
+      verts, cryoTimer: 0
+    };
+  }
+
+  let ambientAsteroids = Array.from({ length: 10 }, () => createAsteroid(Math.random() * W, Math.random() * H, 2 + Math.floor(Math.random() * 2)));
+
+  // Active Game State
+  let game = null;
+  const keys = {};
+
+  function startNewMission() {
+    const size = save.selectedClass;
+    const st = computeShipStats(size);
+    const lo = save.loadouts[size];
+    game = {
+      paused: false,
+      over: false,
+      size, lo, st,
+      score: 0, wave: 1, combo: 1, comboTimer: 0,
+      runXp: 0, runLevel: 1, runXpNext: 120,
+      earnedXp: 0, earnedScrap: 0,
+      shotCounter: 0, vampCounter: 0,
+      perks: { ricochet: 0, vampiric: 0, twinlink: 0, cryo: 0, chainarc: 0, afterburner: 0 },
+      ship: {
+        x: W / 2, y: H / 2, vx: 0, vy: 0, angle: -Math.PI / 2,
+        lives: st.lives, shield: st.shield, maxShield: st.shield, shieldDelay: 0,
+        invuln: 2.5, fireCd: 0, dashCd: 0, dashTimer: 0, strafeTimer: 0,
+        turretCd: 0, missileCd: 0, turretAngle: 0,
+        powerups: { spread: 0, pierce: 0, rapid: 0 }
+      },
+      skillCds: { q: 0, e: 0 },
+      overdriveTimer: 0,
+      chronoTimer: 0,
+      drone: null,
+      bullets: [],
+      enemyBullets: [],
+      asteroids: [],
+      ufos: [],
+      ufoTimer: 14,
+      pickups: [],
+      particles: [],
+      rings: [],
+      afterimages: [],
+      shake: 0
+    };
+    spawnWave(1);
+    showScreen('playing');
+    updateSkillHudButtons();
+  }
+
+  function spawnWave(num) {
+    game.wave = num;
+    const count = 4 + num * 2;
+    for (let i = 0; i < count; i++) {
+      let x, y;
+      do {
+        x = Math.random() * W; y = Math.random() * H;
+      } while (Math.hypot(x - game.ship.x, y - game.ship.y) < 190);
+      game.asteroids.push(createAsteroid(x, y, 3));
+    }
+    const banner = document.getElementById('waveBanner');
+    banner.textContent = `WAVE ${num}`;
+    banner.classList.add('show');
+    setTimeout(() => banner.classList.remove('show'), 1500);
+  }
+
+  function triggerActiveSkill(slot) {
+    if (!game || game.paused || game.over) return;
+    if (slot === 'e' && SHIP_CLASSES[game.size].skillSlots < 2) return;
+    if (game.skillCds[slot] > 0) return;
+
+    const skId = save.activeSkills[slot];
+    const sk = ACTIVE_SKILLS[skId];
+    if (!sk) return;
+    game.skillCds[slot] = sk.cd * Math.pow(0.95, save.upgrades.secondary - 1);
+
+    const s = game.ship;
+    if (skId === 'emp') {
+      SFX.emp();
+      game.enemyBullets = [];
+      game.rings.push({ x: s.x, y: s.y, r: 10, maxR: 320, color: '#00f3ff', life: 0.55 });
+      game.ufos.forEach(u => u.stun = 3.0);
+      for (let i = game.asteroids.length - 1; i >= 0; i--) {
+        const a = game.asteroids[i];
+        if (a.size === 1 && Math.hypot(a.x - s.x, a.y - s.y) < 320) destroyAsteroid(i);
+      }
+      game.shake = 10;
+    } else if (skId === 'overdrive') {
+      SFX.levelUp();
+      game.overdriveTimer = 5.0;
+    } else if (skId === 'chrono') {
+      SFX.emp();
+      game.chronoTimer = 4.0;
+    } else if (skId === 'drone') {
+      SFX.pickup();
+      game.drone = { timer: 12.0, angle: 0, fireCd: 0 };
+    } else if (skId === 'warp') {
+      SFX.boost();
+      game.rings.push({ x: s.x, y: s.y, r: 6, maxR: 70, color: '#ffb800', life: 0.35 });
+      s.x = (s.x + Math.cos(s.angle) * 190 + W) % W;
+      s.y = (s.y + Math.sin(s.angle) * 190 + H) % H;
+      s.invuln = Math.max(s.invuln, 0.55);
+      game.rings.push({ x: s.x, y: s.y, r: 6, maxR: 95, color: '#ffb800', life: 0.4 });
+    }
+  }
+
+  function updateSkillHudButtons() {
+    if (!game) return;
+    const row = document.getElementById('hudSkillsRow');
+    const slots = SHIP_CLASSES[game.size].skillSlots === 2 ? ['q', 'e'] : ['q'];
+    row.innerHTML = slots.map(sl => {
+      const sk = ACTIVE_SKILLS[save.activeSkills[sl]];
+      const cd = game.skillCds[sl];
+      return `<button class="skill-hud-btn ${cd > 0 ? 'cooling' : ''}" data-sk="${sl}">
+        <div style="color:${sk.color};">[${sl.toUpperCase()}] ${sk.name.split(' ')[0]}</div>
+        <div>${cd > 0 ? cd.toFixed(1) + 's' : 'READY'}</div>
+      </button>`;
+    }).join('');
+    row.querySelectorAll('button').forEach(b => {
+      b.onclick = () => triggerActiveSkill(b.dataset.sk);
+    });
+  }
+
+  function firePrimary() {
+    const s = game.ship;
+    const lo = game.lo;
+    const st = game.st;
+    const poe = computePoEBonuses();
+    const projSpeed = (lo.weapon === 'railgun' ? 880 : 620) * (1 + poe.shotSpeedPct / 100);
+    game.shotCounter++;
+    const forceRail = poe.overcharge > 0 && game.shotCounter % 10 === 0;
+    const isRail = lo.weapon === 'railgun' || forceRail || s.powerups.pierce > 0;
+    const color = (NEON_COLORS[lo.color] || NEON_COLORS.cyan).hex;
+    const siegeMult = (poe.siegeCapacitor > 0 && s.maxShield > 0 && s.shield > s.maxShield * 0.5) ? 1.2 : 1;
+
+    const spawnBullet = (ox, oy, ang, dmgMult = 1) => {
+      const crit = Math.random() < poe.critChance / 100 ? 2 : 1;
+      game.bullets.push({
+        x: s.x + Math.cos(s.angle) * ox - Math.sin(s.angle) * oy,
+        y: s.y + Math.sin(s.angle) * ox + Math.cos(s.angle) * oy,
+        vx: Math.cos(ang) * projSpeed + s.vx * 0.15,
+        vy: Math.sin(ang) * projSpeed + s.vy * 0.15,
+        life: isRail ? 0.85 : 1.15,
+        dmg: st.damage * dmgMult * siegeMult * crit,
+        pierce: isRail,
+        bounces: game.perks.ricochet > 0 ? 1 : 0,
+        color: crit > 1 ? '#ffb800' : color
+      });
+    };
+
+    const extraShots = game.perks.twinlink;
+    if (s.powerups.spread > 0 || lo.weapon === 'spread') {
+      const count = 3 + extraShots;
+      for (let i = 0; i < count; i++) {
+        const spreadAng = s.angle + ((i - (count - 1) / 2) * 0.16);
+        spawnBullet(16, 0, spreadAng, 0.85);
+      }
+      SFX.laser();
+    } else if (lo.weapon === 'twin') {
+      spawnBullet(14, -9, s.angle, 0.85);
+      spawnBullet(14, 9, s.angle, 0.85);
+      for (let i = 0; i < extraShots; i++) spawnBullet(16, 0, s.angle + (i % 2 === 0 ? 0.08 : -0.08), 0.8);
+      SFX.laser();
+    } else if (isRail) {
+      spawnBullet(22, 0, s.angle, 1.35);
+      for (let i = 0; i < extraShots; i++) spawnBullet(18, 0, s.angle + (i % 2 === 0 ? 0.09 : -0.09), 0.9);
+      SFX.rail();
+    } else {
+      spawnBullet(18, 0, s.angle, 1);
+      for (let i = 0; i < extraShots; i++) spawnBullet(16, 0, s.angle + (i % 2 === 0 ? 0.1 : -0.1), 0.85);
+      SFX.laser();
+    }
+
+    // Large ship flanking side cannons
+    if (game.size === 'large' && lo.secondary === 'sideCannons') {
+      spawnBullet(8, -14, s.angle - 0.12, 0.65);
+      spawnBullet(8, 14, s.angle + 0.12, 0.65);
+    }
+  }
+
+  function addParticles(x, y, color, count = 12, speed = 150) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (0.3 + Math.random() * 0.7) * speed;
+      game.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.35 + Math.random() * 0.35, color });
+    }
+  }
+
+  function destroyAsteroid(idx) {
+    const a = game.asteroids[idx];
+    if (!a) return;
+    game.asteroids.splice(idx, 1);
+    SFX.explode();
+    addParticles(a.x, a.y, '#00f3ff', a.size * 6, 160);
+    game.shake = Math.max(game.shake, a.size * 2.2);
+
+    const poe = computePoEBonuses();
+    const pts = (a.size === 3 ? 40 : (a.size === 2 ? 70 : 100)) * game.combo;
+    game.score += pts;
+    const maxCombo = 5 + poe.comboBonus;
+    game.combo = Math.min(maxCombo, game.combo + 1);
+    game.comboTimer = 3.2 * (1 + poe.comboBonus * 0.15);
+    save.stats.asteroids++;
+    if (game.combo > save.stats.highestCombo) save.stats.highestCombo = game.combo;
+
+    // Vampiric Shield perk
+    if (game.perks.vampiric > 0 && game.ship.maxShield > 0) {
+      game.vampCounter++;
+      if (game.vampCounter >= 12) {
+        game.vampCounter = 0;
+        game.ship.shield = Math.min(game.ship.maxShield, game.ship.shield + 25);
+      }
+    }
+
+    // Shrapnel Burst notable
+    const shrap = poe.shrapnel;
+    for (let i = 0; i < shrap; i++) {
+      const ang = (i / shrap) * Math.PI * 2;
+      game.bullets.push({ x: a.x, y: a.y, vx: Math.cos(ang) * 340, vy: Math.sin(ang) * 340, life: 0.25, dmg: 1, pierce: false, bounces: 0, color: '#ff2a85' });
+    }
+
+    // Split
+    if (a.size > 1) {
+      game.asteroids.push(createAsteroid(a.x, a.y, a.size - 1));
+      game.asteroids.push(createAsteroid(a.x, a.y, a.size - 1));
+    }
+
+    // Drops: Scrap, XP, Power-ups
+    game.pickups.push({ x: a.x, y: a.y, type: 'xp', val: a.size * 12, life: 12 });
+    if (a.size >= 2 || Math.random() < 0.45) {
+      game.pickups.push({ x: a.x + 8, y: a.y - 6, type: 'scrap', val: a.size * 6, life: 12 });
+    }
+    const dropChance = 0.08 * (1 + poe.luckyPct / 100);
+    if (Math.random() < dropChance) {
+      const types = ['spread', 'pierce', 'rapid', 'shield', 'life'];
+      game.pickups.push({ x: a.x, y: a.y, type: types[Math.floor(Math.random() * types.length)], life: 12 });
+    }
+  }
+
+  function damagePlayer(amount = 35) {
+    const s = game.ship;
+    const poe = computePoEBonuses();
+    if (s.invuln > 0) return;
+    s.shieldDelay = 3.5 * Math.max(0.4, 1 - poe.shieldDelayPct / 100);
+    if (s.shield > 0) {
+      s.shield = Math.max(0, s.shield - amount);
+      SFX.noise(0.15, 0.12);
+      game.shake = 7;
+      if (s.shield === 0 && poe.aegis > 0) {
+        // Aegis Nova Keystone
+        SFX.emp();
+        game.enemyBullets = [];
+        game.rings.push({ x: s.x, y: s.y, r: 10, maxR: 220, color: '#00f3ff', life: 0.45 });
+        game.asteroids.forEach(a => {
+          const d = Math.hypot(a.x - s.x, a.y - s.y);
+          if (d < 220 && d > 1) { a.vx += ((a.x - s.x) / d) * 180; a.vy += ((a.y - s.y) / d) * 180; }
+        });
+      }
+      return;
+    }
+
+    s.lives--;
+    SFX.explode();
+    addParticles(s.x, s.y, '#ff2a85', 26, 220);
+    game.shake = 14;
+    if (s.lives <= 0) {
+      endMission();
+    } else {
+      s.x = W / 2; s.y = H / 2; s.vx = 0; s.vy = 0;
+      s.shield = s.maxShield;
+      s.invuln = 2.5 + poe.phaseBonus;
+    }
+  }
+
+  function openRunDraft() {
+    game.paused = true;
+    SFX.levelUp();
+    const pool = [...RUN_PERKS].sort(() => Math.random() - 0.5).slice(0, 3);
+    const grid = document.getElementById('draftGrid');
+    grid.innerHTML = '';
+    pool.forEach(p => {
+      const card = document.createElement('div');
+      card.className = 'draft-card';
+      card.innerHTML = `
+        <div style="font-family:'Orbitron',monospace; font-size:0.86rem; font-weight:700; color:var(--neon-amber); margin-bottom:6px;">${p.name}</div>
+        <div style="font-size:0.88rem; color:var(--text-muted);">${p.desc}</div>
+      `;
+      card.onclick = () => {
+        game.perks[p.id]++;
+        game.paused = false;
+        screens.draft.classList.add('hidden');
+        SFX.pickup();
+      };
+      grid.appendChild(card);
+    });
+    screens.draft.classList.remove('hidden');
+  }
+
+  function endMission() {
+    game.over = true;
+    const poe = computePoEBonuses();
+    const scavMult = 1 + poe.scrapXpPct / 100;
+    const totalXp = Math.floor((game.score * 0.08 + game.earnedXp + game.wave * 25) * scavMult);
+    const totalScrap = Math.floor((game.earnedScrap + game.wave * 15) * scavMult);
+
+    if (game.score > save.highScore) save.highScore = game.score;
+    if (game.wave > save.stats.highestWave) save.stats.highestWave = game.wave;
+    save.scrap += totalScrap;
+    const leveled = awardPilotXp(totalXp);
+
+    document.getElementById('goScore').textContent = game.score;
+    document.getElementById('goWave').textContent = game.wave;
+    document.getElementById('goXp').textContent = `+${totalXp}`;
+    document.getElementById('goScrap').textContent = `+${totalScrap}`;
+    document.getElementById('goLevelBanner').textContent = leveled ? `PILOT LEVEL UP! NOW LV. ${save.pilotLevel} (+TALENT POINT)` : `PILOT LV. ${save.pilotLevel}`;
+    showScreen('gameover');
+  }
+
+  function updateGame(dt) {
+    if (!game || game.paused || game.over) return;
+    const s = game.ship;
+    const st = game.st;
+    const poe = computePoEBonuses();
+    const envDt = game.chronoTimer > 0 ? dt * 0.35 : dt;
+
+    if (game.overdriveTimer > 0) game.overdriveTimer = Math.max(0, game.overdriveTimer - dt);
+    if (game.chronoTimer > 0) game.chronoTimer = Math.max(0, game.chronoTimer - dt);
+    if (game.shake > 0) game.shake = Math.max(0, game.shake - dt * 28);
+    if (s.invuln > 0) s.invuln = Math.max(0, s.invuln - dt);
+    if (s.dashCd > 0) s.dashCd = Math.max(0, s.dashCd - dt);
+    if (s.dashTimer > 0) s.dashTimer = Math.max(0, s.dashTimer - dt);
+    if (s.strafeTimer > 0) s.strafeTimer = Math.max(0, s.strafeTimer - dt);
+    Object.keys(s.powerups).forEach(k => { if (s.powerups[k] > 0) s.powerups[k] = Math.max(0, s.powerups[k] - dt); });
+
+    // Shield Regen
+    if (s.maxShield > 0) {
+      if (s.shieldDelay > 0) s.shieldDelay -= dt;
+      else if (s.shield < s.maxShield) s.shield = Math.min(s.maxShield, s.shield + st.shieldRegen * dt);
+    }
+
+    // Combo decay
+    if (game.combo > 1) {
+      game.comboTimer -= dt;
+      if (game.comboTimer <= 0) game.combo = 1;
+    }
+
+    // Controls
+    if (keys['ArrowLeft'] || keys['KeyA'] || keys['touchLeft']) s.angle -= st.turn * dt;
+    if (keys['ArrowRight'] || keys['KeyD'] || keys['touchRight']) s.angle += st.turn * dt;
+
+    const thrusting = keys['ArrowUp'] || keys['KeyW'] || keys['touchThrust'];
+    if (thrusting) {
+      s.vx += Math.cos(s.angle) * st.accel * dt;
+      s.vy += Math.sin(s.angle) * st.accel * dt;
+      if (game.perks.afterburner > 0 && Math.random() < 0.35) {
+        game.bullets.push({ x: s.x - Math.cos(s.angle) * 16, y: s.y - Math.sin(s.angle) * 16, vx: 0, vy: 0, life: 0.4, dmg: 0.8, pierce: false, bounces: 0, color: '#ffb800' });
+      }
+    }
+
+    // Boost Dash
+    if ((keys['ShiftLeft'] || keys['ShiftRight'] || keys['touchBoost']) && s.dashCd <= 0) {
+      s.dashCd = st.boostCd;
+      s.dashTimer = 0.24;
+      s.invuln = Math.max(s.invuln, 0.28 + poe.phaseBonus);
+      if (poe.strafeBarrage > 0) s.strafeTimer = 2.0;
+      s.vx = Math.cos(s.angle) * st.speed * 1.9;
+      s.vy = Math.sin(s.angle) * st.speed * 1.9;
+      SFX.boost();
+    }
+
+    if (s.dashTimer > 0) {
+      game.afterimages.push({ x: s.x, y: s.y, angle: s.angle, life: 0.22 });
+    }
+
+    // Drag & Speed cap
+    s.vx *= Math.pow(0.985, dt * 60);
+    s.vy *= Math.pow(0.985, dt * 60);
+    const spd = Math.hypot(s.vx, s.vy);
+    const maxSpd = s.dashTimer > 0 ? st.speed * 2 : st.speed;
+    if (spd > maxSpd) { s.vx = (s.vx / spd) * maxSpd; s.vy = (s.vy / spd) * maxSpd; }
+
+    s.x = (s.x + s.vx * dt + W) % W;
+    s.y = (s.y + s.vy * dt + H) % H;
+
+    // Firing
+    if (s.fireCd > 0) s.fireCd -= dt;
+    if ((keys['Space'] || keys['touchFire']) && s.fireCd <= 0) {
+      firePrimary();
+      let rate = st.fireRate;
+      if (s.powerups.rapid > 0) rate *= 1.5;
+      if (game.overdriveTimer > 0) rate *= 1.6;
+      if (s.strafeTimer > 0) rate *= 1.35;
+      s.fireCd = 1 / rate;
+    }
+
+    // Dreadnought Auto-Turret & Missiles
+    if (game.size === 'large' && game.lo.secondary === 'turret') {
+      s.turretCd -= dt;
+      if (s.turretCd <= 0 && game.asteroids.length > 0) {
+        const target = game.asteroids[0];
+        const ang = Math.atan2(target.y - s.y, target.x - s.x);
+        s.turretAngle = ang - s.angle;
+        game.bullets.push({ x: s.x, y: s.y, vx: Math.cos(ang) * 560, vy: Math.sin(ang) * 560, life: 0.9, dmg: 0.9, pierce: false, bounces: 0, color: '#ff2a85' });
+        s.turretCd = 0.55;
+      }
+    }
+    if (game.size === 'large' && game.lo.secondary === 'missiles') {
+      s.missileCd -= dt;
+      if (s.missileCd <= 0 && game.asteroids.length > 0) {
+        const target = game.asteroids[0];
+        const ang = Math.atan2(target.y - s.y, target.x - s.x);
+        game.bullets.push({ x: s.x, y: s.y, vx: Math.cos(ang) * 420, vy: Math.sin(ang) * 420, life: 1.6, dmg: 2.2, pierce: false, bounces: 0, color: '#ffb800', homing: true });
+        s.missileCd = 1.8;
+      }
+    }
+
+    // Escort Drone
+    if (game.drone) {
+      game.drone.timer -= dt;
+      game.drone.angle += dt * 2.6;
+      game.drone.fireCd -= dt;
+      const dx = s.x + Math.cos(game.drone.angle) * 44;
+      const dy = s.y + Math.sin(game.drone.angle) * 44;
+      if (game.drone.fireCd <= 0 && (game.asteroids.length > 0 || game.ufos.length > 0)) {
+        const t = game.ufos[0] || game.asteroids[0];
+        const ang = Math.atan2(t.y - dy, t.x - dx);
+        game.bullets.push({ x: dx, y: dy, vx: Math.cos(ang) * 600, vy: Math.sin(ang) * 600, life: 0.85, dmg: 1.0, pierce: false, bounces: 0, color: '#39ff14' });
+        game.drone.fireCd = 0.35;
+      }
+      if (game.drone.timer <= 0) game.drone = null;
+    }
+
+    // Bullets
+    for (let i = game.bullets.length - 1; i >= 0; i--) {
+      const b = game.bullets[i];
+      if (b.homing && game.asteroids.length > 0) {
+        const t = game.asteroids[0];
+        const ang = Math.atan2(t.y - b.y, t.x - b.x);
+        b.vx += Math.cos(ang) * 420 * dt;
+        b.vy += Math.sin(ang) * 420 * dt;
+      }
+      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      if (b.x < 0 || b.x > W) {
+        if (b.bounces > 0) { b.vx *= -1; b.bounces--; } else b.x = (b.x + W) % W;
+      }
+      if (b.y < 0 || b.y > H) {
+        if (b.bounces > 0) { b.vy *= -1; b.bounces--; } else b.y = (b.y + H) % H;
+      }
+      if (b.life <= 0) { game.bullets.splice(i, 1); continue; }
+
+      // Hit Asteroids
+      let removed = false;
+      for (let j = game.asteroids.length - 1; j >= 0; j--) {
+        const a = game.asteroids[j];
+        if (Math.hypot(b.x - a.x, b.y - a.y) < a.r + 4) {
+          a.hp -= b.dmg;
+          if (game.perks.cryo > 0) a.cryoTimer = 2.0;
+          if (game.perks.chainarc > 0 && Math.random() < 0.25 && game.asteroids.length > 1) {
+            const other = game.asteroids[(j + 1) % game.asteroids.length];
+            other.hp -= 1;
+          }
+          addParticles(b.x, b.y, b.color, 4, 90);
+          if (a.hp <= 0) destroyAsteroid(j);
+          if (!b.pierce) { game.bullets.splice(i, 1); removed = true; break; }
+        }
+      }
+      if (removed) continue;
+
+      // Hit UFOs
+      for (let j = game.ufos.length - 1; j >= 0; j--) {
+        const u = game.ufos[j];
+        if (Math.hypot(b.x - u.x, b.y - u.y) < 18) {
+          const ufoMult = 1 + poe.ufoDmgPct / 100;
+          u.hp -= b.dmg * ufoMult;
+          addParticles(b.x, b.y, '#ff2a85', 6, 120);
+          if (u.hp <= 0) {
+            game.ufos.splice(j, 1);
+            SFX.explode();
+            game.score += 300 * game.combo;
+            save.stats.ufos++;
+            game.pickups.push({ x: u.x, y: u.y, type: 'scrap', val: 35, life: 14 });
+            game.pickups.push({ x: u.x + 10, y: u.y, type: 'xp', val: 45, life: 14 });
+          }
+          if (!b.pierce) { game.bullets.splice(i, 1); break; }
+        }
+      }
+    }
+
+    // Asteroids
+    for (let i = game.asteroids.length - 1; i >= 0; i--) {
+      const a = game.asteroids[i];
+      const slow = a.cryoTimer > 0 ? 0.65 : 1;
+      if (a.cryoTimer > 0) a.cryoTimer -= dt;
+      a.x = (a.x + a.vx * envDt * slow + W) % W;
+      a.y = (a.y + a.vy * envDt * slow + H) % H;
+      a.angle += a.spin * envDt;
+
+      if (Math.hypot(a.x - s.x, a.y - s.y) < a.r + st.radius * 0.8) {
+        if (poe.phaseSiphon > 0 && s.dashTimer > 0 && s.maxShield > 0) {
+          s.shield = Math.min(s.maxShield, s.shield + s.maxShield * 0.15);
+        }
+        if (game.size === 'large' && game.lo.prow === 'ramming' && s.dashTimer > 0) {
+          destroyAsteroid(i);
+        } else {
+          damagePlayer(35);
+        }
+      }
+    }
+
+    // UFOs (start Wave 2)
+    if (game.wave >= 2) {
+      game.ufoTimer -= dt;
+      if (game.ufoTimer <= 0 && game.ufos.length < 2) {
+        const left = Math.random() < 0.5;
+        game.ufos.push({ x: left ? -20 : W + 20, y: 80 + Math.random() * (H - 160), vx: left ? 95 : -95, hp: 3 + game.wave, fireCd: 1.6, stun: 0 });
+        game.ufoTimer = Math.max(8, 16 - game.wave);
+      }
+    }
+    for (let i = game.ufos.length - 1; i >= 0; i--) {
+      const u = game.ufos[i];
+      if (u.stun > 0) { u.stun -= dt; continue; }
+      u.x += u.vx * envDt;
+      u.fireCd -= envDt;
+      if (u.fireCd <= 0) {
+        const ang = Math.atan2(s.y - u.y, s.x - u.x);
+        game.enemyBullets.push({ x: u.x, y: u.y, vx: Math.cos(ang) * 320, vy: Math.sin(ang) * 320, life: 2.5 });
+        u.fireCd = 1.9;
+      }
+      if (u.x < -60 || u.x > W + 60) game.ufos.splice(i, 1);
+    }
+
+    // Enemy Bullets
+    for (let i = game.enemyBullets.length - 1; i >= 0; i--) {
+      const eb = game.enemyBullets[i];
+      eb.x += eb.vx * envDt; eb.y += eb.vy * envDt; eb.life -= envDt;
+      if (Math.hypot(eb.x - s.x, eb.y - s.y) < st.radius) {
+        game.enemyBullets.splice(i, 1);
+        damagePlayer(25);
+        continue;
+      }
+      if (eb.life <= 0) game.enemyBullets.splice(i, 1);
+    }
+
+    // Pickups & Magnet
+    const pullRadius = 110 * (1 + poe.magnetPct / 100) * (game.size === 'large' && game.lo.prow === 'magnet' ? 1.9 : 1);
+    for (let i = game.pickups.length - 1; i >= 0; i--) {
+      const p = game.pickups[i];
+      p.life -= dt;
+      const d = Math.hypot(s.x - p.x, s.y - p.y);
+      if (d < pullRadius && d > 1) {
+        p.x += ((s.x - p.x) / d) * 260 * dt;
+        p.y += ((s.y - p.y) / d) * 260 * dt;
+      }
+      if (d < st.radius + 14) {
+        SFX.pickup();
+        if (poe.momentum > 0 && s.dashTimer > 0) s.dashCd *= 0.5;
+        if (p.type === 'scrap') game.earnedScrap += p.val;
+        else if (p.type === 'xp') {
+          game.earnedXp += p.val;
+          game.runXp += p.val;
+          if (game.runXp >= game.runXpNext) {
+            game.runXp -= game.runXpNext;
+            game.runLevel++;
+            game.runXpNext = Math.floor(game.runXpNext * 1.35);
+            openRunDraft();
+          }
+        } else if (p.type === 'shield') s.shield = Math.min(Math.max(s.maxShield, 50), s.shield + 40);
+        else if (p.type === 'life') s.lives++;
+        else s.powerups[p.type] = 8.0;
+        game.pickups.splice(i, 1);
+        continue;
+      }
+      if (p.life <= 0) game.pickups.splice(i, 1);
+    }
+
+    // Particles, Rings, Afterimages
+    game.particles = game.particles.filter(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; return p.life > 0; });
+    game.rings = game.rings.filter(r => { r.r += (r.maxR - r.r) * dt * 6; r.life -= dt; return r.life > 0; });
+    game.afterimages = game.afterimages.filter(a => { a.life -= dt; return a.life > 0; });
+
+    // Next Wave
+    if (game.asteroids.length === 0) spawnWave(game.wave + 1);
+
+    // Update HUD
+    document.getElementById('hudScore').textContent = game.score;
+    document.getElementById('hudScrap').textContent = game.earnedScrap;
+    document.getElementById('hudRunLv').textContent = game.runLevel;
+    document.getElementById('hudWave').textContent = `WAVE ${game.wave}`;
+    document.getElementById('hudLives').innerHTML = Array.from({ length: s.lives }, () => '<span style="color:var(--neon-cyan); font-size:1.1rem;">▲</span>').join('');
+    document.getElementById('hudComboWrap').style.opacity = game.combo > 1 ? '1' : '0';
+    document.getElementById('hudComboText').textContent = `${game.combo}x COMBO`;
+    document.getElementById('hudComboFill').style.width = `${Math.min(100, (game.comboTimer / 3.5) * 100)}%`;
+    document.getElementById('hudDashState').textContent = s.dashCd <= 0 ? 'READY' : s.dashCd.toFixed(1) + 's';
+    document.getElementById('hudDashFill').style.width = `${Math.max(0, 100 - (s.dashCd / st.boostCd) * 100)}%`;
+    document.getElementById('hudShieldPill').style.display = s.maxShield > 0 ? 'block' : 'none';
+    document.getElementById('hudShieldText').textContent = `${Math.ceil(s.shield)} / ${s.maxShield}`;
+    document.getElementById('hudShieldFill').style.width = s.maxShield > 0 ? `${(s.shield / s.maxShield) * 100}%` : '0%';
+    const runPct = Math.min(100, Math.floor((game.runXp / game.runXpNext) * 100));
+    document.getElementById('hudRunXpText').textContent = `${runPct}%`;
+    document.getElementById('hudRunXpFill').style.width = `${runPct}%`;
+    updateSkillHudButtons();
+  }
+
+  function renderMainCanvas(time) {
+    ctx.fillStyle = '#050711';
+    ctx.fillRect(0, 0, W, H);
+
+    // Stars
+    ctx.fillStyle = '#ffffff';
+    for (const st of stars) {
+      st.x = (st.x - st.z * 0.25 + W) % W;
+      ctx.globalAlpha = 0.25 + st.z * 0.55;
+      ctx.beginPath();
+      ctx.arc(st.x % W, st.y % H, st.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Ambient Asteroids when in menus
+    if (!game || currentScreen !== 'playing') {
+      ctx.strokeStyle = 'rgba(0, 243, 255, 0.22)';
+      ctx.lineWidth = 1.4;
+      for (const a of ambientAsteroids) {
+        a.x = (a.x + a.vx * 0.016 + W) % W;
+        a.y = (a.y + a.vy * 0.016 + H) % H;
+        a.angle += a.spin * 0.016;
+        ctx.save();
+        ctx.translate(a.x, a.y);
+        ctx.rotate(a.angle);
+        ctx.beginPath();
+        a.verts.forEach((v, idx) => {
+          const px = Math.cos(v.a) * v.d, py = Math.sin(v.a) * v.d;
+          idx === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      }
+      return;
+    }
+
+    ctx.save();
+    if (game.shake > 0) ctx.translate((Math.random() - 0.5) * game.shake, (Math.random() - 0.5) * game.shake);
+    if (game.chronoTimer > 0) {
+      ctx.fillStyle = 'rgba(181, 55, 255, 0.08)';
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // Rings
+    for (const r of game.rings) {
+      ctx.strokeStyle = r.color;
+      ctx.globalAlpha = Math.max(0, r.life * 2);
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    // Pickups
+    for (const p of game.pickups) {
+      const col = p.type === 'scrap' ? '#ffb800' : (p.type === 'xp' ? '#00f3ff' : '#39ff14');
+      ctx.fillStyle = col;
+      ctx.shadowColor = col; ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.type === 'scrap' || p.type === 'xp' ? 4.5 : 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    // Asteroids
+    for (const a of game.asteroids) {
+      ctx.save();
+      ctx.translate(a.x, a.y);
+      ctx.rotate(a.angle);
+      ctx.strokeStyle = a.cryoTimer > 0 ? '#80e5ff' : '#7ea8ff';
+      ctx.fillStyle = 'rgba(12, 20, 44, 0.72)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      a.verts.forEach((v, idx) => {
+        const px = Math.cos(v.a) * v.d, py = Math.sin(v.a) * v.d;
+        idx === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+      });
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // UFOs
+    for (const u of game.ufos) {
+      ctx.save();
+      ctx.translate(u.x, u.y);
+      ctx.strokeStyle = u.stun > 0 ? '#00f3ff' : '#ff2a85';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 18, 8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, -4, 7, Math.PI, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Bullets
+    for (const b of game.bullets) {
+      ctx.strokeStyle = b.color;
+      ctx.shadowColor = b.color; ctx.shadowBlur = 8;
+      ctx.lineWidth = b.pierce ? 3.5 : 2.2;
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - b.vx * 0.025, b.y - b.vy * 0.025);
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+
+    // Enemy Bullets
+    ctx.fillStyle = '#ff2a85';
+    for (const eb of game.enemyBullets) {
+      ctx.beginPath(); ctx.arc(eb.x, eb.y, 4, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Afterimages
+    for (const ai of game.afterimages) {
+      ctx.save();
+      ctx.globalAlpha = ai.life * 1.6;
+      ctx.translate(ai.x, ai.y);
+      ctx.rotate(ai.angle);
+      drawModularShip(ctx, game.size, game.lo, { scale: 0.95, shieldPct: 0, time });
+      ctx.restore();
+    }
+
+    // Player Ship
+    const s = game.ship;
+    if (s.invuln <= 0 || Math.floor(time * 16) % 2 === 0) {
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.angle);
+      drawModularShip(ctx, game.size, game.lo, {
+        scale: 0.95,
+        thrusting: keys['ArrowUp'] || keys['KeyW'] || keys['touchThrust'] || s.dashTimer > 0,
+        shieldPct: s.maxShield > 0 ? s.shield / s.maxShield : 0,
+        turretAngle: s.turretAngle,
+        time
+      });
+      ctx.restore();
+    }
+
+    // Escort Drone
+    if (game.drone) {
+      const dx = s.x + Math.cos(game.drone.angle) * 44;
+      const dy = s.y + Math.sin(game.drone.angle) * 44;
+      ctx.strokeStyle = '#39ff14';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(dx, dy, 6, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // Particles
+    for (const p of game.particles) {
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = Math.max(0, p.life * 1.8);
+      ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  /* ==================== MAIN ANIMATION LOOP ==================== */
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    const t = now * 0.001;
+    updateGame(dt);
+    renderMainCanvas(t);
+    renderHangarPreview(t);
+    renderPoETree(t, dt);
+    requestAnimationFrame(loop);
+  }
+
+  /* ==================== EVENT LISTENERS ==================== */
+  window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (currentScreen === 'playing') {
+      if (e.code === 'Space') e.preventDefault();
+      if (e.code === 'KeyQ') triggerActiveSkill('q');
+      if (e.code === 'KeyE') triggerActiveSkill('e');
+      if (e.code === 'Escape') {
+        game.paused = !game.paused;
+        screens.pause.classList.toggle('hidden', !game.paused);
+      }
+    }
+  });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  // Navigation buttons
+  document.getElementById('btnOpenHangar').onclick = () => showScreen('hangar');
+  document.getElementById('btnOpenProgression').onclick = () => showScreen('progression');
+  document.getElementById('btnOpenTalents').onclick = () => showScreen('talents');
+  document.querySelectorAll('[data-nav="menu"]').forEach(b => b.onclick = () => showScreen('menu'));
+
+  // Unified Progression & Skills filter tabs
+  document.querySelectorAll('#progTabs .prog-tab').forEach(tab => {
+    tab.onclick = () => {
+      const target = tab.dataset.ptab;
+      document.querySelectorAll('#progTabs .prog-tab').forEach(t => t.classList.toggle('active', t === tab));
+      document.querySelectorAll('#screenProgression .prog-section').forEach(sec => {
+        sec.classList.toggle('hidden', target !== 'all' && sec.dataset.psec !== target);
+      });
+      SFX.click();
+    };
+  });
+
+  // Hangar ship class tabs
+  document.querySelectorAll('#sizeTabs .size-tab').forEach(btn => {
+    btn.onclick = () => {
+      save.selectedClass = btn.dataset.size;
+      persistSave();
+      renderHangarUI();
+      SFX.click();
+    };
+  });
+
+  document.getElementById('btnLaunchMission').onclick = () => startNewMission();
+  document.getElementById('btnPlayAgain').onclick = () => startNewMission();
+  document.getElementById('btnGoMainMenu').onclick = () => showScreen('menu');
+
+  // Pause & Resume controls
+  document.getElementById('hudPauseBtn').onclick = () => {
+    if (!game || game.over) return;
+    game.paused = !game.paused;
+    screens.pause.classList.toggle('hidden', !game.paused);
+    SFX.click();
+  };
+  document.getElementById('btnResumeGame').onclick = () => {
+    if (!game) return;
+    game.paused = false;
+    screens.pause.classList.add('hidden');
+    SFX.click();
+  };
+  document.getElementById('btnAbortToMenu').onclick = () => {
+    if (game) game.paused = false;
+    game = null;
+    showScreen('menu');
+  };
+
+  // Audio Mute toggles
+  const toggleMute = () => {
+    save.muted = !save.muted;
+    persistSave();
+    updateTopBar();
+    if (!save.muted) SFX.click();
+  };
+  document.getElementById('topMuteBtn').onclick = toggleMute;
+  document.getElementById('hudMuteBtn').onclick = toggleMute;
+
+  // Dev Test XP & Scrap boost
+  document.getElementById('devBoostBtn').onclick = () => {
+    save.scrap += 500;
+    awardPilotXp(500);
+    SFX.levelUp();
+    if (currentScreen === 'progression') renderProgressionUI();
+    if (currentScreen === 'talents') renderTalentsUI();
+    if (currentScreen === 'hangar') renderHangarUI();
+  };
+
+  // PoE2 Talent Tree toolbar controls
+  document.getElementById('poeSearch').addEventListener('input', e => {
+    poeSearchQuery = e.target.value;
+  });
+  document.getElementById('poeRefundToggle').onclick = () => {
+    poeRefundMode = !poeRefundMode;
+    const btn = document.getElementById('poeRefundToggle');
+    btn.textContent = `REFUND MODE: ${poeRefundMode ? 'ON' : 'OFF'}`;
+    btn.classList.toggle('active-refund', poeRefundMode);
+    SFX.click();
+  };
+  document.getElementById('poeZoomIn').onclick = () => {
+    poeCam.zoom = Math.min(1.8, poeCam.zoom * 1.18);
+    SFX.click();
+  };
+  document.getElementById('poeZoomOut').onclick = () => {
+    poeCam.zoom = Math.max(0.38, poeCam.zoom * 0.85);
+    SFX.click();
+  };
+  document.getElementById('poeResetView').onclick = () => {
+    poeCam.x = 0;
+    poeCam.y = 0;
+    poeCam.zoom = 0.72;
+    SFX.click();
+  };
+  document.getElementById('btnRespecTalents').onclick = () => {
+    save.allocatedNodes = ['core'];
+    persistSave();
+    SFX.click();
+    renderTalentsUI();
+    updateTopBar();
+  };
+
+  // Mobile Touch Controls
+  const bindTouchHold = (elId, keyName) => {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    const on = e => { e.preventDefault(); keys[keyName] = true; };
+    const off = e => { e.preventDefault(); keys[keyName] = false; };
+    el.addEventListener('touchstart', on, { passive: false });
+    el.addEventListener('touchend', off, { passive: false });
+    el.addEventListener('touchcancel', off, { passive: false });
+    el.addEventListener('mousedown', on);
+    el.addEventListener('mouseup', off);
+    el.addEventListener('mouseleave', off);
+  };
+  bindTouchHold('tcLeft', 'touchLeft');
+  bindTouchHold('tcRight', 'touchRight');
+  bindTouchHold('tcThrust', 'touchThrust');
+  bindTouchHold('tcBoost', 'touchBoost');
+  bindTouchHold('tcFire', 'touchFire');
+
+  // Start animation loop on window load
+  window.onload = () => {
+    updateTopBar();
+    requestAnimationFrame(loop);
+  };
+})();
+</script>
+</body>
+</html>
